@@ -103,9 +103,12 @@ tiles_id_col    <- "tile"   # column with the tile identifier in the gpkg
 # Store processing date
 date_process    <- format(Sys.Date(), "%Y-%m-%d")
 
-# Spectral bands
-bands           <- c('B02', 'B03', 'B04', 'B05', 'B06', 'B07',
-                     'B08', 'B8A', 'B11', 'B12','CLOUD')
+# Spectral bands of the mixture model cube (without CLOUD)
+bands_mm        <- c('B02', 'B03', 'B04', 'B05', 'B06', 'B07',
+                     'B08', 'B8A', 'B11', 'B12')
+
+# Spectral bands of the segmentation cube (with CLOUD)
+bands_seg       <- c(bands_mm, 'CLOUD')
 
 # Endmember values (class names cannot contain numbers)
 endmembers <- tibble::tribble(
@@ -228,11 +231,11 @@ for (tile in tiles) {
     # 2.1 Load Data Cube and Create Fraction Images (LSMM)
     # ------------------------------------------------------------
     
-    # Step 2.1.1 -- Create a cube from a collection
-    cube <- sits_cube(
+    # Step 2.1.1 -- Create the cube of the mixture model (without CLOUD)
+    cube_mm <- sits_cube(
       source     = "BDC",
       collection = "SENTINEL-2-16D",
-      bands      = bands,
+      bands      = bands_mm,
       tiles      = tile,
       start_date = start_date,
       end_date   = end_date,
@@ -242,7 +245,7 @@ for (tile in tiles) {
     # Step 2.1.2 -- Generate the mixture model cube and calculate the process duration
     sits_mixture_model_start <- Sys.time()
     sits_mixture_model(
-      data       = cube,
+      data       = cube_mm,
       endmembers = endmembers,
       multicores = n_cores,
       memsize    = memsize,
@@ -254,7 +257,18 @@ for (tile in tiles) {
                 as.integer((sits_mixture_model_time %% 3600) / 60)))
     cat("Linear Spectral Mixture Model created successfully.\n")
     
-    # Step 2.1.3 -- Retrieve the Mixture Model Cube and merge it with the spectral cube
+    # Step 2.1.3 -- Create the cube of the segmentation (with CLOUD)
+    cube <- sits_cube(
+      source     = "BDC",
+      collection = "SENTINEL-2-16D",
+      bands      = bands_seg,
+      tiles      = tile,
+      start_date = start_date,
+      end_date   = end_date,
+      progress   = TRUE
+    )
+    
+    # Step 2.1.4 -- Retrieve the Mixture Model Cube and merge it with the spectral cube
     mm_cube <- sits_cube(
       source     = "BDC",
       collection = "SENTINEL-2-16D",
