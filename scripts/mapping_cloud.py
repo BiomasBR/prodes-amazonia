@@ -17,9 +17,13 @@ from rasterio.features import shapes
 from shapely.geometry import shape
 from shapely.ops import unary_union
 
+import csv
+import io
 import os
 import re
 import sys
+import unicodedata
+import urllib.request
 import pyproj
 
 # Todos os tiles abaixo serão processados automaticamente.
@@ -30,21 +34,22 @@ TILES = [
 '031008'
 ]
 
-# Data de cada tipo de nuvem, valendo para TODOS os tiles.
-# Aceita "AAAA-MM-DD" ou intervalo "AAAA-MM-DD/AAAA-MM-DD".
-DATAS = {
-    "primaria":   "2026-07-28/2026-07-28",             
-    "secundaria": "2026-08-13/2026-08-13",
+# As datas vêm da planilha do Google (SOMENTE LEITURA): aba SITS, colunas PRINCIPAL e SECUNDÁRIA.
+# Se a data estiver vazia na SITS, usa a data do ID da imagem na aba PDI.
+PLANILHA_ID = "1Wj9-NSBR-bzhro38a2YhqufL1agvfcpHy8DeFACHt-4"
+ABAS = {"SITS": 1789952677, "PDI": 1874335186}      # gid de cada aba
+
+# Colunas de cada tipo de nuvem: (aba SITS, aba PDI)
+COLUNAS = {
+    "primaria":   ("PRINCIPAL",  "ID_IMAGEM_2026 - PRINCIPAL"),
+    "secundaria": ("SECUNDÁRIA", "ID_IMAGEM_2026 - SECUNDÁRIA"),
 }
 
-# Exceções opcionais por tile (sobrescrevem DATAS só nas chaves informadas).
-# Exemplo: {"017006": {"secundaria": "2026-07-20/2026-07-23"}}
-DATAS_POR_TILE = {}
+# Tipos de nuvem a gerar (a secundária só é feita se o tile tiver imagem secundária)
+TIPOS_GERAR = ["primaria", "secundaria"]
 
-OUTPUT_DIR = Path(
-    "~/grupos/biomasbr-amazonia/sits-prodes/"
-            "prodes.amz/data/raw/cloud_np"
-).expanduser()
+# Pasta prodes.amz do projeto em que este script está
+OUTPUT_DIR = Path(__file__).resolve().parent.parent / "prodes.amz/data/raw/cloud_np"
 
 EXECUTAR_GERACAO = True            
 EXECUTAR_POS = True                
@@ -87,69 +92,127 @@ torch.set_num_threads(TORCH_THREADS)
 # VALIDAÇÃO DA CONFIGURAÇÃO
 # ============================================================
 
-def normalizar_datas(valor, rotulo):
+def normalizar_texto(txt):
+    """Minúsculas, sem acento e sem pontuação (para comparar os nomes das colunas)."""
 
-    if isinstance(valor, (list, tuple)):
-        valor = "/".join(str(v) for v in valor)
+    txt = unicodedata.normalize("NFKD", str(txt)).encode("ascii", "ignore").decode()
 
-    partes = [p.strip() for p in str(valor).split("/")]
+    return re.sub(r"[^a-z0-9]+", " ", txt.lower()).strip()
 
-    if len(partes) == 1:
-        partes = partes * 2
+def ler_aba(aba, colunas):
+    """Lê uma aba da planilha (GET do CSV, somente leitura) e retorna {tile: {coluna: valor}}."""
 
-    if len(partes) != 2:
-        raise ValueError(f"{rotulo}: data inválida {valor!r}")
+    url = (
+        f"https://docs.google.com/spreadsheets/d/{PLANILHA_ID}/export"
+        f"?format=csv&gid={ABAS[aba]}"
+    )
 
     try:
-        ini, fim = (datetime.strptime(p, "%Y-%m-%d") for p in partes)
+        with urllib.request.urlopen(url, timeout=60) as resp:
+            if "text/csv" not in resp.headers.get("Content-Type", ""):
+                raise RuntimeError("a planilha não está aberta para leitura")
+            linhas = list(csv.reader(io.StringIO(resp.read().decode("utf-8"))))
+    except Exception as e:
+        raise SystemExit(f"Não foi possível ler a aba {aba} da planilha: {e}") from None
+
+    # Linha do cabeçalho: a que tem todas as colunas procuradas
+    for i, linha in enumerate(linhas[:10]):
+
+        cab = [normalizar_texto(c) for c in linha]
+        idx = {
+            c: [k for k, v in enumerate(cab) if v.startswith(normalizar_texto(c))]
+            for c in colunas
+        }
+
+        if all(len(v) == 1 for v in idx.values()):
+            break
+    else:
+        raise SystemExit(f"Colunas não encontradas na aba {aba}: {', '.join(colunas)}")
+
+    tabela = {}
+
+    for linha in linhas[i + 1:]:
+
+        valores = {c: linha[v[0]].strip() if v[0] < len(linha) else "" for c, v in idx.items()}
+        tabela.setdefault(valores[colunas[0]], []).append(valores)
+
+    return tabela
+
+def data_do_tile(tile, tipo, sits, pdi):
+    """Data única (AAAA-MM-DD) da imagem; None se o tile não tiver imagem desse tipo."""
+
+    col_sits, col_pdi = COLUNAS[tipo]
+    data, img = sits[col_sits], pdi[col_pdi]
+    datas_pdi = [
+        f"{a}-{m}-{d}" for a, m, d in
+        re.findall(rf"_{tile}_(\d{{4}})(\d{{2}})(\d{{2}})_", img)
+    ]
+
+    if not data:
+
+        if not img:
+            return None
+
+        if len(datas_pdi) != 1:
+            raise ValueError(f"{tile}/{tipo}: SITS vazia e ID inválido na PDI ({img!r})")
+
+        data = datas_pdi[0]
+
+    elif data not in datas_pdi:
+
+        raise ValueError(f"{tile}/{tipo}: {data} na SITS, mas {img!r} na PDI")
+
+    try:
+        return f"{datetime.strptime(data, '%Y-%m-%d'):%Y-%m-%d}"
     except ValueError:
-        raise ValueError(
-            f"{rotulo}: data inválida {valor!r} "
-            f"(use AAAA-MM-DD ou AAAA-MM-DD/AAAA-MM-DD)"
-        ) from None
-
-    if ini > fim:
-        raise ValueError(f"{rotulo}: data inicial maior que a final ({valor!r})")
-
-    return f"{ini:%Y-%m-%d}/{fim:%Y-%m-%d}"
+        raise ValueError(f"{tile}/{tipo}: data inválida {data!r}") from None
 
 def montar_jobs():
-    """Valida toda a configuração antes de qualquer processamento pesado.
-    Retorna {tile: {tipo: datetime_range}}."""
+    """Lê a planilha e valida tudo antes de qualquer processamento pesado.
+    Retorna {tile: {tipo: data}}."""
 
     tiles = list(dict.fromkeys(str(t).strip() for t in TILES))
 
     erros = [f"tile inválido: {t!r}" for t in tiles if not re.fullmatch(r"\d{6}", t)]
-    erros += [
-        f"DATAS_POR_TILE contém tile fora de TILES: {t}"
-        for t in DATAS_POR_TILE if t not in tiles
-    ]
+    erros += [f"tipo inválido: {t!r}" for t in TIPOS_GERAR if t not in TIPOS]
+
+    if erros:
+        raise SystemExit("Configuração inválida:\n  - " + "\n  - ".join(erros))
+
+    sits = ler_aba("SITS", ["Tile"] + [c[0] for c in COLUNAS.values()])
+    pdi = ler_aba("PDI", ["Tile BDC"] + [c[1] for c in COLUNAS.values()])
 
     jobs = {}
 
     for tile in tiles:
 
-        datas = {**DATAS, **DATAS_POR_TILE.get(tile, {})}
+        linhas_sits, linhas_pdi = sits.get(tile, []), pdi.get(tile, [])
 
-        for tipo in TIPOS:
+        if len(linhas_sits) != 1 or len(linhas_pdi) != 1:
+            erros.append(
+                f"{tile}: {len(linhas_sits)} linha(s) na SITS e "
+                f"{len(linhas_pdi)} na PDI (esperado 1)"
+            )
+            continue
 
-            valor = datas.get(tipo)
-
-            if valor is None:
-                continue
+        for tipo in TIPOS_GERAR:
 
             try:
-                jobs.setdefault(tile, {})[tipo] = normalizar_datas(
-                    valor, f"{tile}/{tipo}"
-                )
+                data = data_do_tile(tile, tipo, linhas_sits[0], linhas_pdi[0])
             except ValueError as e:
                 erros.append(str(e))
+                continue
+
+            if data is None and tipo == "primaria":
+                erros.append(f"{tile}: sem imagem principal na planilha")
+            elif data is not None:
+                jobs.setdefault(tile, {})[tipo] = data
 
     if erros:
-        raise SystemExit("Configuração inválida:\n  - " + "\n  - ".join(erros))
+        raise SystemExit("Erro na planilha:\n  - " + "\n  - ".join(erros))
 
-    if not jobs:
-        raise SystemExit("Nenhum job configurado (DATAS vazio).")
+    for tile, datas in jobs.items():
+        print(f"Tile {tile} | " + " | ".join(f"{k}: {v}" for k, v in datas.items()))
 
     return jobs
 
@@ -185,7 +248,7 @@ def read_band(href: str, resolution: float = 20.0):
 # ETAPA 1 - PROCESSAMENTO (GERAÇÃO DA NUVEM)
 # ============================================================
 
-def main_process(tile, datetime_range, output_path):
+def main_process(tile, data, output_path):
 
     try:
 
@@ -202,15 +265,20 @@ def main_process(tile, datetime_range, output_path):
         search = catalog.search(
             collections=["S2-16D-2"],
             query={"bdc:tile": {"eq": tile}},
-            datetime=datetime_range
+            datetime=f"{data}/{data}"
         )
 
-        item = next(search.items(), None)
+        # Somente a cena do tile que começa exatamente na data da planilha
+        cena = f"_{tile}_{data.replace('-', '')}"
+        itens = [it for it in search.items() if it.id.endswith(cena)]
 
-        if item is None:
+        if len(itens) != 1:
             raise LookupError(
-                f"nenhuma cena em S2-16D-2 para o tile {tile} em {datetime_range}"
+                f"{len(itens)} cena(s) em S2-16D-2 para o tile {tile} em {data} (esperado 1)"
             )
+
+        item = itens[0]
+        print(f"Cena: {item.id}")
 
         # ====================================================
         # 2. LER BANDAS
@@ -499,7 +567,7 @@ def main():
         # ---------------- Etapa 1: geração ----------------
         if EXECUTAR_GERACAO:
 
-            for tipo, datetime_range in datas.items():
+            for tipo, data in datas.items():
 
                 gpkg = caminho_gpkg(tile, tipo)
 
@@ -508,10 +576,10 @@ def main():
                     print(f"{gpkg.name} já existe - pulando")
                     continue
 
-                print(f"-> Nuvem {tipo} | tile {tile} | {datetime_range}")
+                print(f"-> Nuvem {tipo} | tile {tile} | {data}")
 
                 try:
-                    main_process(tile, datetime_range, gpkg)
+                    main_process(tile, data, gpkg)
                     status[tipo] = "ok"
 
                 except Exception as e:

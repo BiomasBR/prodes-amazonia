@@ -17,22 +17,110 @@ process_version <- paste0(format(Sys.Date(), "%Y-%m-%d_"), format(Sys.time(), "%
 
 # Step 1.3 -- Define the names and paths for files and folders needed in the processing
 rds_path      <- "data/rds"
-rds_filename  <- "TS-tiles_012014-012015-013014-013015_1y_2024-08-01_2025-07-31_after-apocalypse-agrupado_2026-06-29_10h48m.rds"
-config_dir    <- "../scripts"
+tiles_class   <- c('015006')   # tiles that will be classified
+config_dir    <- ".."
 plots_dir     <- "data/plots/som"
 
+# Step 1.3.1 -- Time series of the tiles, from the eco and image date in the Google sheet
+sheet_id        <- "1Wj9-NSBR-bzhro38a2YhqufL1agvfcpHy8DeFACHt-4"   # Google sheet (tabs SITS and PDI)
+# Function to read the main image date and the eco of the tiles from the Google sheet::IMPORTANT
+# Stops listing every problem: tile missing or repeated, no date, tabs that disagree, unknown eco
+read_tile_sheet <- function(tiles, sheet_id) {
+  
+  eco_codes <- c(roraima = "eco-1-rr", acre = "eco-2-ac", mato_grosso = "eco-3-mt", para = "eco-4-pa")
+  
+  # Read one tab as text (the header row is found by the column names)
+  read_tab <- function(tab, cols) {
+    norm <- function(x) {
+      x <- iconv(as.character(x), from = "UTF-8", to = "ASCII//TRANSLIT")
+      x[is.na(x)] <- ""
+      trimws(gsub("[^a-z0-9]+", " ", tolower(x)))
+    }
+    raw <- tryCatch(
+      as.data.frame(suppressMessages(googlesheets4::read_sheet(
+        sheet_id, sheet = tab, col_names = FALSE, col_types = "c", .name_repair = "minimal"))),
+      error = function(e) stop("Could not read the tab ", tab, ": ", conditionMessage(e), call. = FALSE)
+    )
+    for (i in seq_len(min(10, nrow(raw)))) {
+      header <- norm(unlist(raw[i, ]))
+      idx    <- lapply(norm(cols), function(x) which(startsWith(header, x)))
+      if (all(lengths(idx) == 1)) {
+        values <- lapply(idx, function(k) trimws(as.character(raw[-seq_len(i), k])))
+        return(as.data.frame(setNames(values, names(cols))))
+      }
+    }
+    stop("Columns not found in the tab ", tab, ": ", paste(cols, collapse = ", "), call. = FALSE)
+  }
+  
+  googlesheets4::gs4_deauth()
+  sits_tab <- read_tab("SITS", c(tile = "Tile", eco = "Eco", date = "PRINCIPAL"))
+  pdi_tab  <- read_tab("PDI",  c(tile = "Tile BDC", id = "ID_IMAGEM_2026 - PRINCIPAL"))
+  
+  problems <- character(0)
+  info     <- NULL
+  for (t in unique(tiles)) {
+    s  <- sits_tab[which(sits_tab$tile == t), ]
+    id <- pdi_tab$id[which(pdi_tab$tile == t)]
+    # Empty date in SITS: date of the image ID in PDI
+    if (nrow(s) == 1 && length(id) == 1 && is.na(s$date) && !is.na(id)) {
+      s$date <- sub(paste0("^.*_", t, "_(\\d{4})(\\d{2})(\\d{2})_.*$"), "\\1-\\2-\\3", id)
+    }
+    if (nrow(s) != 1 || length(id) != 1) {
+      problems <- c(problems, sprintf("%s: %d row(s) in SITS and %d in PDI (expected 1)", t, nrow(s), length(id)))
+    } else if (is.na(s$date) || !grepl("^\\d{4}-\\d{2}-\\d{2}$", s$date)) {
+      problems <- c(problems, sprintf("%s: no main image date", t))
+    } else if (is.na(id) || !grepl(paste0("_", t, "_", gsub("-", "", s$date), "_"), id, fixed = TRUE)) {
+      problems <- c(problems, sprintf("%s: %s in SITS, but image '%s' in PDI", t, s$date, id))
+    } else if (is.na(s$eco) || !s$eco %in% names(eco_codes)) {
+      problems <- c(problems, sprintf("%s: unknown eco '%s'", t, s$eco))
+    } else {
+      # Number of 16-day dates of the 2-year cube that ends on the image date (46, 47, 48...)
+      doy     <- as.integer(format(as.Date(s$date), "%j")) - 1L
+      n_dates <- 34L + doy %/% 16L
+      if (doy %% 16 != 0) problems <- c(problems, sprintf("%s: %s is not a BDC 16-day date", t, s$date))
+      info <- rbind(info, data.frame(tile = t, date = s$date, eco = eco_codes[[s$eco]], n_dates = n_dates,
+                                     var = paste0(eco_codes[[s$eco]], "-", n_dates, "d")))
+    }
+  }
+  if (length(problems) > 0) {
+    stop("Google sheet check failed:\n", paste(" -", problems, collapse = "\n"), call. = FALSE)
+  }
+  message(paste(sprintf("Tile %s | image %s | %s", info$tile, info$date, info$var), collapse = "\n"))
+  info
+}
+
+tile_info     <- read_tile_sheet(tiles_class, sheet_id)
+
+# The tiles must have the same eco and number of dates (same training set)
+if (length(unique(tile_info$var)) > 1) {
+  stop("The tiles belong to more than one training set: ", paste(unique(tile_info$var), collapse = ", "))
+}
+
+# Time series of the tiles: the most recent one of the eco and number of dates
+find_time_series <- function(var, ts_path) {
+  files <- list.files(ts_path, pattern = paste0("^TS-\\d+-tiles_.*_", var, "_\\d{4}-.*\\.rds$"))
+  if (length(files) == 0) stop("No time series of ", var, " found in ", ts_path, call. = FALSE)
+  files[order(sub(paste0(".*_", var, "_"), "", files), decreasing = TRUE)][1]
+}
+rds_filename  <- find_time_series(tile_info$var[1], file.path(rds_path, "time_series"))
+message("Time series: ", rds_filename)
+
 # Step 1.4 -- Identifier to distinguish this model run from previous versions
-no.years <- strsplit(rds_filename, "_")[[1]][3]
+no.years <- strsplit(rds_filename, "_")[[1]][2]
 
 # Step 1.5 -- Identifier to distinguish this model run from previous versions
-var <- "after-apocalypse-agrupado"
+var <- tile_info$var[1]
 
 # Step 1.6 -- Create output plots directory per var
 plots_path <- file.path(plots_dir, paste0(var,"-",no.years))
 dir.create(plots_path, recursive = TRUE, showWarnings = FALSE)
+dir.create(file.path(rds_path, "som"), recursive = TRUE, showWarnings = FALSE)
 
-# Step 1.7 -- Extracts the list of tiles
-tiles <- gsub(".*_(\\d{6}(-\\d{6})*)_.*", "\\1", rds_filename)
+# Step 1.7 -- Identifier of the tiles of the samples (e.g. "11-tiles")
+tiles <- sub("^TS-", "", strsplit(rds_filename, "_")[[1]][1])
+
+# Step 1.8 -- Grid size from the number of samples (rule of thumb: 5 * sqrt(n) neurons)
+som_grid <- function(samples) max(2, round(sqrt(5 * sqrt(nrow(samples)))))
 
 # ============================================================
 # 2. Load and Translate Training Samples Dataset
@@ -91,30 +179,21 @@ read_class_config <- function(config_file = "class_config.txt") {
 }
 
 # Step 2.3 -- Load color palette and classes translation from external config file
-config    <- read_class_config("~/grupos/biomasbr-amazonia/sits-prodes/class_config.txt")
+config    <- read_class_config(file.path(config_dir, "class_config.txt"))
 class_translation <- config$class_translation
 my_colors <- config$my_colors
 
-# Step 2.4 -- Translate the colors names (English to Portuguese)
-nomes_em_pt <- names(class_translation)[match(names(my_colors), class_translation)]
-names(my_colors) <- nomes_em_pt
-
-# Step 2.5 -- Filter features
-my_colors <- my_colors[names(my_colors) %in% unique(samples$label)]
+# Step 2.4 -- Colors of the labels of the samples (gray if the label has no color)
+sample_labels <- sort(unique(samples$label))
+no_color      <- setdiff(sample_labels, names(my_colors))
+my_colors     <- c(my_colors, setNames(rep("#999999", length(no_color)), no_color))[sample_labels]
 
 # ============================================================
 # 3. Self-Organizing Map (SOM - 1)
 # ============================================================
 
-# Step 3.1 -- Find out the ideal grid size for your original samples data
-# Run with a 2x2 grid, then observes the interval indicated by SITS and fill the values in the next step
-sits_som_map(samples,
-  grid_xdim = 2,
-  grid_ydim = 2,
-  alpha = 1.0, # starting learning rate (decreases according to number of iterations)
-  distance = "dtw", # type of similarity measure (distance)
-  rlen = 20 # number of iterations to produce the SOM
-)
+# Step 3.1 -- Grid size of the SOM
+grid_samples <- som_grid(samples)
 
 # Step 3.2 -- Define function SOM-1: clustering SOM, plot/save SOM map, evaluate quality, plot/save (mixed labels)
 som_analysis_1 <- function(samples,
@@ -147,18 +226,10 @@ som_analysis_1 <- function(samples,
   )
 
   # Plot the SOM map
+  png(file.path(plots_path, paste0("SOM1-evaluation-cluster_", tiles, "_", var,"-", no.years, "_", process_version, ".png")),
+      width = plot_width, height = plot_height, res = plot_dpi)
   plot(som_cluster)
-  
-  # Save SOM map plot
-  ggsave(
-    filename = paste0("SOM1-evaluation-cluster_", tiles, "_", var,"-", no.years, "_", process_version, ".png"),
-    path = plots_path,
-    scale = 1,
-    width = plot_width,
-    height = plot_height,
-    units = "px",
-    dpi = plot_dpi
-  )
+  dev.off()
   
   # Save the samples Time Series (SOM object) to a R file
   saveRDS(
@@ -211,8 +282,8 @@ som_analysis_1 <- function(samples,
 # Step 3.3 -- Run function SOM-1
 som1 <- som_analysis_1(
   samples          = samples,
-  grid_xdim        = 25,
-  grid_ydim        = 25,
+  grid_xdim        = grid_samples,
+  grid_ydim        = grid_samples,
   alpha            = 1.0,
   distance         = "dtw",
   rlen             = 20,
@@ -330,15 +401,8 @@ saveRDS(cleaned_samples,
 # 5. Self-Organizing Map (SOM - 2)
 # ============================================================
 
-# Step 5.1 -- Find out the ideal grid size for your cleaned samples data
-# Run with a 2x2 grid, then observes the interval indicated by SITS and fill the values in the next step
-sits_som_map(cleaned_samples,
-             grid_xdim = 2,
-             grid_ydim = 2,
-             alpha = 1.0, # starting learning rate (decreases according to number of iterations)
-             distance = "dtw", # type of similarity measure (distance)
-             rlen = 20 # number of iterations to produce the SOM
-)
+# Step 5.1 -- Grid size of the SOM
+grid_cleaned_samples <- som_grid(cleaned_samples)
 
 # Step 5.2 -- Define function SOM-2: clustering SOM, plot/save SOM map, evaluate quality, plot/save (mixed labels)
 som_analysis_2 <- function(cleaned_samples,
@@ -373,18 +437,10 @@ som_analysis_2 <- function(cleaned_samples,
   )
   
   # Plot the SOM map 2
+  png(file.path(plots_path, paste0("SOM2-evaluation-samples-cleaned_", tiles, "_", var,"-", no.years, "_", process_version, ".png")),
+      width = plot_width, height = plot_height, res = plot_dpi)
   plot(som_cluster_cleaned)
-  
-  # Save the plot
-  ggsave(
-    filename = paste0("SOM2-evaluation-samples-cleaned_", tiles, "_", var,"-", no.years, "_", process_version, ".png"),
-    path = plots_path,
-    scale = 1,
-    width = plot_width,
-    height = plot_height,
-    units = "px",
-    dpi = plot_dpi
-  )
+  dev.off()
   
   # Save the cleaned Time Series Samples to a R file
   saveRDS(
@@ -440,8 +496,8 @@ som_analysis_2 <- function(cleaned_samples,
 # Step 5.3 -- Run function SOM-2
 som2 <- som_analysis_2(
   cleaned_samples  = cleaned_samples,
-  grid_xdim        = 2,
-  grid_ydim        = 2,
+  grid_xdim        = grid_cleaned_samples,
+  grid_ydim        = grid_cleaned_samples,
   alpha            = 1.0,
   distance         = "dtw",
   rlen             = 20,
@@ -455,7 +511,7 @@ som2 <- som_analysis_2(
 )
 
 # Step 5.4 -- Returns 'som_cluster_cleaned' and 'som2_eval_clean' objects from SOM analysis 2
-som_cluster_cleaned <- som2$som_cluster_clean
+som_cluster_cleaned <- som2$som_cluster_cleaned
 som2_eval_clean    <- som2$som2_eval_clean
 
 # ============================================================
@@ -463,7 +519,7 @@ som2_eval_clean    <- som2$som2_eval_clean
 # ============================================================
 
 # Step 6.1 -- Find out the total values by classes
-table(samples$label)
+print(table(cleaned_samples$label))
 
 # Step 6.2 -- Define function to reduce imbalance among the classes
 reduce_imbalance <- function(samples = samples,
@@ -506,7 +562,7 @@ reduce_imbalance <- function(samples = samples,
 
 # Step 6.3 -- Run the function to reduce imbalance among the classes
 balancing <- reduce_imbalance(
-  samples          = samples,
+  samples          = cleaned_samples,
   n_samples_over   = 3000,
   n_samples_under  = 3000,
   tiles            = tiles,
@@ -523,15 +579,8 @@ balanced_samples <- balancing$clean_samples_balanced
 # 7. Self-Organizing Map (SOM - 3)
 # ============================================================
 
-# Step 7.1 -- Find out the ideal grid size for your balanced samples data
-# Run with a 2x2 grid, then observes the interval indicated by SITS and fill the values in the next step
-sits_som_map(balanced_samples,
-             grid_xdim = 2,
-             grid_ydim = 2,
-             alpha = 1.0, # starting learning rate (decreases according to number of iterations)
-             distance = "dtw", # type of similarity measure (distance)
-             rlen = 20 # number of iterations to produce the SOM
-)
+# Step 7.1 -- Grid size of the SOM
+grid_balanced_samples <- som_grid(balanced_samples)
 
 # Step 7.2 -- Define function SOM-3: clustering SOM, plot/save SOM map, evaluate quality, plot/save
 som_analysis_3 <- function(balanced_samples,
@@ -572,18 +621,10 @@ som_analysis_3 <- function(balanced_samples,
   )
   
   # Plot the SOM map
+  png(file.path(plots_path, paste0("SOM3-evaluation-cluster-clean-balanced_", tiles, "_", var, "-", no.years, "_", process_version, ".png")),
+      width = plot_width, height = plot_height, res = plot_dpi)
   plot(som_cluster_clean_balanced)
-  
-  # -- Save the plot
-  ggsave(
-    filename = paste0("SOM3-evaluation-cluster-clean-balanced_", tiles, "_", var, "-", no.years, "_", process_version, ".png"),
-    path = plots_path,
-    scale = 1,
-    width = plot_width,
-    height = plot_height,
-    units = "px",
-    dpi = plot_dpi
-  )
+  dev.off()
 
     # -- Show the summary of the balanced time series sample data
   print(summary(balanced_samples))
@@ -631,8 +672,8 @@ som_analysis_3 <- function(balanced_samples,
 # Step 7.3 -- Run function SOM-3
 som3 <- som_analysis_3(
   balanced_samples        = balanced_samples,
-  grid_xdim               = 22,
-  grid_ydim               = 22,
+  grid_xdim               = grid_balanced_samples,
+  grid_ydim               = grid_balanced_samples,
   alpha                   = 1.0,
   distance                = "dtw",
   rlen                    = 20,
