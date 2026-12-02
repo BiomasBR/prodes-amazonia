@@ -195,6 +195,14 @@ ltae_params <- list(
 # Step 1.1 -- Reading training samples
 train_samples <- readRDS(time_series_path)
 
+# Step 1.1.1 -- Check the number of dates of the file (46, 47 or 48) against the sheet
+n_dates_file <- length(sits_timeline(train_samples))
+message("Number of dates in the time series: ", n_dates_file)
+if (n_dates_file != tile_info$n_dates[1]) {
+  stop(sprintf("The time series has %d dates, but the tiles need %d: %s",
+               n_dates_file, tile_info$n_dates[1], time_series_name))
+}
+
 # Step 1.2 -- Load color palette from external config file
 config     <- read_class_config(file.path(config_dir, "class_config.txt"))
 my_colors  <- config$my_colors
