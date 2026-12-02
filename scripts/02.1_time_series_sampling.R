@@ -9,92 +9,86 @@ library(dplyr)
 library(ggplot2)
 
 # Define the parameters: These are user-defined variables
-tiles           <- c('015006')    # tiles that will be classified
+tiles           <- c('015006')    # tiles that will be classified (the sheet gives the eco and the year)
+n_dates         <- 47             # number of 16-day dates: 46 (ends on 07-12), 47 (07-28) or 48 (08-13)
 n_cores         <- 28
 
 sheet_id        <- "1Wj9-NSBR-bzhro38a2YhqufL1agvfcpHy8DeFACHt-4"   # Google sheet (tabs SITS and PDI)
 
 sits_parallel(workers = n_cores)
 
-# Function to read the main image date and the eco of the tiles from the Google sheet::IMPORTANT
-# Stops listing every problem: tile missing or repeated, no date, tabs that disagree, unknown eco
-read_tile_sheet <- function(tiles, sheet_id) {
+# Function to read the eco and the image year of the tiles from the Google sheet (read only)::IMPORTANT
+# Stops listing every problem: tile missing or repeated, unknown eco, no image date, different ecos or years
+# Warns (without stopping) if the image date of a tile needs another number of dates
+read_tile_eco <- function(tiles, n_dates, sheet_id) {
   
   eco_codes <- c(roraima = "eco-1-rr", acre = "eco-2-ac", mato_grosso = "eco-3-mt", para = "eco-4-pa")
   
-  # Read one tab as text (the header row is found by the column names)
-  read_tab <- function(tab, cols) {
-    norm <- function(x) {
-      x <- iconv(as.character(x), from = "UTF-8", to = "ASCII//TRANSLIT")
-      x[is.na(x)] <- ""
-      trimws(gsub("[^a-z0-9]+", " ", tolower(x)))
-    }
-    raw <- tryCatch(
-      as.data.frame(suppressMessages(googlesheets4::read_sheet(
-        sheet_id, sheet = tab, col_names = FALSE, col_types = "c", .name_repair = "minimal"))),
-      error = function(e) stop("Could not read the tab ", tab, ": ", conditionMessage(e), call. = FALSE)
-    )
-    for (i in seq_len(min(10, nrow(raw)))) {
-      header <- norm(unlist(raw[i, ]))
-      idx    <- lapply(norm(cols), function(x) which(startsWith(header, x)))
-      if (all(lengths(idx) == 1)) {
-        values <- lapply(idx, function(k) trimws(as.character(raw[-seq_len(i), k])))
-        return(as.data.frame(setNames(values, names(cols))))
-      }
-    }
-    stop("Columns not found in the tab ", tab, ": ", paste(cols, collapse = ", "), call. = FALSE)
+  # Read the tab SITS as text (the header row is found by the column names)
+  norm <- function(x) {
+    x <- iconv(as.character(x), from = "UTF-8", to = "ASCII//TRANSLIT")
+    x[is.na(x)] <- ""
+    trimws(gsub("[^a-z0-9]+", " ", tolower(x)))
   }
-  
   googlesheets4::gs4_deauth()
-  sits_tab <- read_tab("SITS", c(tile = "Tile", eco = "Eco", date = "PRINCIPAL"))
-  pdi_tab  <- read_tab("PDI",  c(tile = "Tile BDC", id = "ID_IMAGEM_2026 - PRINCIPAL"))
+  raw <- tryCatch(
+    as.data.frame(suppressMessages(googlesheets4::read_sheet(
+      sheet_id, sheet = "SITS", col_names = FALSE, col_types = "c", .name_repair = "minimal"))),
+    error = function(e) stop("Could not read the tab SITS: ", conditionMessage(e), call. = FALSE)
+  )
+  sits_tab <- NULL
+  for (i in seq_len(min(10, nrow(raw)))) {
+    header <- norm(unlist(raw[i, ]))
+    idx    <- lapply(c(tile = "tile", eco = "eco", date = "principal"), function(x) which(startsWith(header, x)))
+    if (all(lengths(idx) == 1)) {
+      sits_tab <- as.data.frame(lapply(idx, function(k) trimws(as.character(raw[-seq_len(i), k]))))
+      break
+    }
+  }
+  if (is.null(sits_tab)) stop("Columns Tile, Eco and PRINCIPAL not found in the tab SITS", call. = FALSE)
   
   problems <- character(0)
-  info     <- NULL
+  ecos     <- character(0)
+  years    <- integer(0)
   for (t in unique(tiles)) {
-    s  <- sits_tab[which(sits_tab$tile == t), ]
-    id <- pdi_tab$id[which(pdi_tab$tile == t)]
-    # Empty date in SITS: date of the image ID in PDI
-    if (nrow(s) == 1 && length(id) == 1 && is.na(s$date) && !is.na(id)) {
-      s$date <- sub(paste0("^.*_", t, "_(\\d{4})(\\d{2})(\\d{2})_.*$"), "\\1-\\2-\\3", id)
-    }
-    if (nrow(s) != 1 || length(id) != 1) {
-      problems <- c(problems, sprintf("%s: %d row(s) in SITS and %d in PDI (expected 1)", t, nrow(s), length(id)))
-    } else if (is.na(s$date) || !grepl("^\\d{4}-\\d{2}-\\d{2}$", s$date)) {
-      problems <- c(problems, sprintf("%s: no main image date", t))
-    } else if (is.na(id) || !grepl(paste0("_", t, "_", gsub("-", "", s$date), "_"), id, fixed = TRUE)) {
-      problems <- c(problems, sprintf("%s: %s in SITS, but image '%s' in PDI", t, s$date, id))
+    s <- sits_tab[which(sits_tab$tile == t), ]
+    if (nrow(s) != 1) {
+      problems <- c(problems, sprintf("%s: %d row(s) in SITS (expected 1)", t, nrow(s)))
     } else if (is.na(s$eco) || !s$eco %in% names(eco_codes)) {
       problems <- c(problems, sprintf("%s: unknown eco '%s'", t, s$eco))
+    } else if (is.na(s$date) || !grepl("^\\d{4}-\\d{2}-\\d{2}$", s$date)) {
+      problems <- c(problems, sprintf("%s: no main image date", t))
     } else {
-      # Number of 16-day dates of the 2-year cube that ends on the image date (46, 47, 48...)
-      doy     <- as.integer(format(as.Date(s$date), "%j")) - 1L
-      n_dates <- 34L + doy %/% 16L
-      if (doy %% 16 != 0) problems <- c(problems, sprintf("%s: %s is not a BDC 16-day date", t, s$date))
-      info <- rbind(info, data.frame(tile = t, date = s$date, eco = eco_codes[[s$eco]], n_dates = n_dates,
-                                     var = paste0(eco_codes[[s$eco]], "-", n_dates, "d")))
+      ecos[t]  <- eco_codes[[s$eco]]
+      years[t] <- as.integer(substr(s$date, 1, 4))
+      message(sprintf("Tile %s | image %s | %s", t, s$date, ecos[t]))
+      n_sheet <- 34L + (as.integer(format(as.Date(s$date), "%j")) - 1L) %/% 16L
+      if (n_sheet != n_dates) {
+        message(sprintf("WARNING: the image of %s (%s) needs %d dates, but n_dates is %d", t, s$date, n_sheet, n_dates))
+      }
     }
   }
   if (length(problems) > 0) {
     stop("Google sheet check failed:\n", paste(" -", problems, collapse = "\n"), call. = FALSE)
   }
-  message(paste(sprintf("Tile %s | image %s | %s", info$tile, info$date, info$var), collapse = "\n"))
-  info
+  if (length(unique(ecos)) != 1) {
+    stop("The tiles belong to more than one eco: ", paste(unique(ecos), collapse = ", "), call. = FALSE)
+  }
+  if (length(unique(years)) != 1) {
+    stop("The images of the tiles are of more than one year: ", paste(unique(years), collapse = ", "), call. = FALSE)
+  }
+  list(eco = unname(ecos[1]), year = unname(years[1]))
 }
 
-tile_info       <- read_tile_sheet(tiles, sheet_id)
-
-# The tiles must have the same eco and number of dates (same training set)
-if (length(unique(tile_info$var)) > 1) {
-  stop("The tiles belong to more than one training set: ", paste(unique(tile_info$var), collapse = ", "))
-}
-
-# Identifier (eco and number of dates) and training period: 2 years ending one year before the image date
-var             <- tile_info$var[1]
-eco             <- tile_info$eco[1]
-image_year      <- as.integer(substr(tile_info$date[1], 1, 4))
-end_date        <- paste0(image_year - 1, substr(tile_info$date[1], 5, 10))
-start_date      <- paste0(image_year - 3, "-08-01")
+# Identifier (eco and number of dates) and training period: n_dates sets the end date
+if (!n_dates %in% 46:48) stop("n_dates must be 46, 47 or 48, not ", n_dates)
+tile_eco        <- read_tile_eco(tiles, n_dates, sheet_id)
+eco             <- tile_eco$eco
+end_year        <- tile_eco$year - 1   # the training period ends one year before the image
+var             <- paste0(eco, "-", n_dates, "d")
+end_date        <- format(as.Date(paste0(end_year, "-01-01")) + 16 * (n_dates - 34))
+start_date      <- paste0(end_year - 2, "-08-01")
+message("Training set: ", var, " | ", start_date, " to ", end_date)
 
 # Function to read class names and their colors::IMPORTANT
 read_class_config <- function(config_file = "class_config.txt") {
@@ -159,6 +153,7 @@ samples_train <- sf::st_read(file.path(sample_path, samples_file), quiet = TRUE)
 message("Samples: ", samples_file)
 tiles         <- sort(unique(samples_train$tile))
 tiles_train   <- paste0(length(tiles), "-tiles")
+message(length(tiles), " tiles in the samples file: ", paste(tiles, collapse = ", "))
 dir.create(ts_path, showWarnings = FALSE, recursive = TRUE)
 
 # ============================================================
@@ -178,9 +173,9 @@ cube <- sits_cube(
 
 # Step 1.1.1 -- Check the number of dates
 timeline <- sits_timeline(cube)
-if (length(timeline) != tile_info$n_dates[1] || format(max(timeline)) != end_date) {
+if (length(timeline) != n_dates || format(max(timeline)) != end_date) {
   stop(sprintf("The cube has %d dates (until %s), but %d dates until %s were expected.",
-               length(timeline), max(timeline), tile_info$n_dates[1], end_date))
+               length(timeline), max(timeline), n_dates, end_date))
 }
 
 # Step 1.2 -- Calculate the number of years in the training cube
