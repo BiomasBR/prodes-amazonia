@@ -9,7 +9,7 @@ library(dplyr)
 library(ggplot2)
 
 # Define the parameters: These are user-defined variables
-tiles           <- c('015006')    # tiles that will be classified (the sheet gives the eco and the year)
+tiles           <- c('015006')    # tiles that will be classified (the sheet gives the eco and the image year)
 n_dates         <- 47             # number of 16-day dates: 46 (ends on 07-12), 47 (07-28) or 48 (08-13)
 n_cores         <- 28
 
@@ -17,54 +17,64 @@ sheet_id        <- "1Wj9-NSBR-bzhro38a2YhqufL1agvfcpHy8DeFACHt-4"   # Google she
 
 sits_parallel(workers = n_cores)
 
-# Function to read the eco and the image year of the tiles from the Google sheet (read only)::IMPORTANT
-# Stops listing every problem: tile missing or repeated, unknown eco, no image date, different ecos or years
+# Function to read the eco (tab SITS) and the main image date (tab PDI) of the tiles from the Google sheet (read only)::IMPORTANT
+# The date comes from the main image ID in PDI; if the SITS tab has another date, it only warns
+# Stops listing every problem: tile missing or repeated, unknown eco, no image in PDI, different ecos or years
 # Warns (without stopping) if the image date of a tile needs another number of dates
 read_tile_eco <- function(tiles, n_dates, sheet_id) {
   
   eco_codes <- c(roraima = "eco-1-rr", acre = "eco-2-ac", mato_grosso = "eco-3-mt", para = "eco-4-pa")
   
-  # Read the tab SITS as text (the header row is found by the column names)
-  norm <- function(x) {
-    x <- iconv(as.character(x), from = "UTF-8", to = "ASCII//TRANSLIT")
-    x[is.na(x)] <- ""
-    trimws(gsub("[^a-z0-9]+", " ", tolower(x)))
-  }
-  googlesheets4::gs4_deauth()
-  raw <- tryCatch(
-    as.data.frame(suppressMessages(googlesheets4::read_sheet(
-      sheet_id, sheet = "SITS", col_names = FALSE, col_types = "c", .name_repair = "minimal"))),
-    error = function(e) stop("Could not read the tab SITS: ", conditionMessage(e), call. = FALSE)
-  )
-  sits_tab <- NULL
-  for (i in seq_len(min(10, nrow(raw)))) {
-    header <- norm(unlist(raw[i, ]))
-    idx    <- lapply(c(tile = "tile", eco = "eco", date = "principal"), function(x) which(startsWith(header, x)))
-    if (all(lengths(idx) == 1)) {
-      sits_tab <- as.data.frame(lapply(idx, function(k) trimws(as.character(raw[-seq_len(i), k]))))
-      break
+  # Read one tab as text (the header row is found by the column names)
+  read_tab <- function(tab, cols) {
+    norm <- function(x) {
+      x <- iconv(as.character(x), from = "UTF-8", to = "ASCII//TRANSLIT")
+      x[is.na(x)] <- ""
+      trimws(gsub("[^a-z0-9]+", " ", tolower(x)))
     }
+    raw <- tryCatch(
+      as.data.frame(suppressMessages(googlesheets4::read_sheet(
+        sheet_id, sheet = tab, col_names = FALSE, col_types = "c", .name_repair = "minimal"))),
+      error = function(e) stop("Could not read the tab ", tab, ": ", conditionMessage(e), call. = FALSE)
+    )
+    for (i in seq_len(min(10, nrow(raw)))) {
+      header <- norm(unlist(raw[i, ]))
+      idx    <- lapply(norm(cols), function(x) which(startsWith(header, x)))
+      if (all(lengths(idx) == 1)) {
+        values <- lapply(idx, function(k) trimws(as.character(raw[-seq_len(i), k])))
+        return(as.data.frame(setNames(values, names(cols))))
+      }
+    }
+    stop("Columns not found in the tab ", tab, ": ", paste(cols, collapse = ", "), call. = FALSE)
   }
-  if (is.null(sits_tab)) stop("Columns Tile, Eco and PRINCIPAL not found in the tab SITS", call. = FALSE)
+  
+  googlesheets4::gs4_deauth()
+  sits_tab <- read_tab("SITS", c(tile = "Tile", eco = "Eco", date = "PRINCIPAL"))
+  pdi_tab  <- read_tab("PDI",  c(tile = "Tile BDC", id = "ID_IMAGEM_2026 - PRINCIPAL"))
   
   problems <- character(0)
   ecos     <- character(0)
   years    <- integer(0)
   for (t in unique(tiles)) {
-    s <- sits_tab[which(sits_tab$tile == t), ]
-    if (nrow(s) != 1) {
-      problems <- c(problems, sprintf("%s: %d row(s) in SITS (expected 1)", t, nrow(s)))
+    s    <- sits_tab[which(sits_tab$tile == t), ]
+    id   <- pdi_tab$id[which(pdi_tab$tile == t)]
+    date <- if (length(id) == 1 && !is.na(id)) sub(paste0("^.*_", t, "_(\\d{4})(\\d{2})(\\d{2})_.*$"), "\\1-\\2-\\3", id) else NA
+    if (nrow(s) != 1 || length(id) != 1) {
+      problems <- c(problems, sprintf("%s: %d row(s) in SITS and %d in PDI (expected 1)", t, nrow(s), length(id)))
     } else if (is.na(s$eco) || !s$eco %in% names(eco_codes)) {
       problems <- c(problems, sprintf("%s: unknown eco '%s'", t, s$eco))
-    } else if (is.na(s$date) || !grepl("^\\d{4}-\\d{2}-\\d{2}$", s$date)) {
-      problems <- c(problems, sprintf("%s: no main image date", t))
+    } else if (is.na(date) || !grepl("^\\d{4}-\\d{2}-\\d{2}$", date)) {
+      problems <- c(problems, sprintf("%s: no main image in PDI (ID '%s')", t, id))
     } else {
       ecos[t]  <- eco_codes[[s$eco]]
-      years[t] <- as.integer(substr(s$date, 1, 4))
-      message(sprintf("Tile %s | image %s | %s", t, s$date, ecos[t]))
-      n_sheet <- 34L + (as.integer(format(as.Date(s$date), "%j")) - 1L) %/% 16L
+      years[t] <- as.integer(substr(date, 1, 4))
+      message(sprintf("Tile %s | image %s (PDI) | %s", t, date, ecos[t]))
+      if (!is.na(s$date) && s$date != "" && s$date != date) {
+        message(sprintf("WARNING: the SITS tab has %s for %s; the PDI date %s is used", s$date, t, date))
+      }
+      n_sheet <- 34L + (as.integer(format(as.Date(date), "%j")) - 1L) %/% 16L
       if (n_sheet != n_dates) {
-        message(sprintf("WARNING: the image of %s (%s) needs %d dates, but n_dates is %d", t, s$date, n_sheet, n_dates))
+        message(sprintf("WARNING: the image of %s (%s) needs %d dates, but n_dates is %d", t, date, n_sheet, n_dates))
       }
     }
   }
