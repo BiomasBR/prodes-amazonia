@@ -1,4 +1,4 @@
-"""Configuração e funções usadas pelas duas etapas (nuvem_cenas_originais.py e nuvem_combinado.py)."""
+"""Settings and functions shared by ocm_source_scenes.py (step 1) and ocm_combined.py (step 2)."""
 import csv
 import gc
 import io
@@ -28,10 +28,10 @@ from rasterio.vrt import WarpedVRT
 from scipy import ndimage as ndi
 from shapely.geometry import shape
 
-# ---------------------------------------------------------------- configuração
+# ---------------------------------------------------------------- settings
 
-TILES = []                      # lista de tiles; vazia = seleção pela coluna "Ord." da aba SITS
-ORD_RANGE = (272, None)         # tiles não prioritários (None = sem limite superior)
+TILES = []                      # empty = tiles selected by the "Ord." column of the SITS tab
+ORD_RANGE = (272, None)         # (min, max) of "Ord."; None = no upper limit
 TYPES_TO_RUN = ["primary", "secondary"]
 
 SHEET_ID = "1qBLMgn-zZTKQLy-9wUXMn7gtJEX4WRtfACHiNZdEG58"
@@ -41,12 +41,12 @@ COLUMNS = {
     "secondary": ("SECUNDÁRIA", "ID_IMAGEM_2026 - SECUNDÁRIA"),
 }
 
-SAIDA = Path(os.environ.get("OCM_SAIDA", Path.home() / "rascunho-gpu/biomasbr-pantanal/ocm_testes"))
-NOMES = {"primary": "rascunho_cloud_{tile}", "secondary": "rascunho_cloud_secundaria_{tile}"}
+OUT_DIR = Path(os.environ.get("OCM_OUT_DIR", "output"))
+ZIP_NAMES = {"primary": "rascunho_cloud_{tile}", "secondary": "rascunho_cloud_secundaria_{tile}"}
 
-STAC_URL = "http://150.163.218.187/bdc/stac/v1"   # servidor interno do BDC
-MOSAICO = "S2-16D-2"
-CENAS = "S2_L2A-1"
+STAC_URL = "http://150.163.218.187/bdc/stac/v1"   # BDC internal server (https://data.inpe.br/bdc/stac/v1 outside BDC Lab)
+MOSAIC = "S2-16D-2"
+SCENES = "S2_L2A-1"
 FINAL_CRS = "EPSG:4674"
 
 PRED_RES, POLY_RES = 10, 20     # m
@@ -67,9 +67,9 @@ os.environ["PROJ_DATA"] = _proj
 pyproj.datadir.set_data_dir(_proj)
 
 S4 = ndi.generate_binary_structure(2, 1)
-cat = pystac_client.Client.open(STAC_URL)
+catalog = pystac_client.Client.open(STAC_URL)
 
-# ---------------------------------------------------------------- planilha (somente leitura)
+# ---------------------------------------------------------------- spreadsheet (read only)
 
 
 def _normalize(txt):
@@ -82,10 +82,10 @@ def _read_tab(tab, columns):
     try:
         with urllib.request.urlopen(url, timeout=60) as resp:
             if "text/csv" not in resp.headers.get("Content-Type", ""):
-                raise RuntimeError("planilha não está compartilhada para leitura")
+                raise RuntimeError("spreadsheet is not shared for reading")
             rows = list(csv.reader(io.StringIO(resp.read().decode("utf-8"))))
     except Exception as e:
-        raise SystemExit(f"Não consegui ler a aba {tab}: {e}") from None
+        raise SystemExit(f"Could not read tab {tab}: {e}") from None
 
     for i, row in enumerate(rows[:10]):
         header = [_normalize(c) for c in row]
@@ -93,7 +93,7 @@ def _read_tab(tab, columns):
         if all(len(v) == 1 for v in idx.values()):
             break
     else:
-        raise SystemExit(f"Colunas não encontradas na aba {tab}: {', '.join(columns)}")
+        raise SystemExit(f"Columns not found in tab {tab}: {', '.join(columns)}")
 
     table = {}
     for row in rows[i + 1:]:
@@ -110,18 +110,18 @@ def _image_date(tile, kind, sits, pdi):
         if not img:
             return None
         if len(pdi_dates) != 1:
-            raise ValueError(f"{tile}/{kind}: data vazia na SITS e ID inválido na PDI ({img!r})")
+            raise ValueError(f"{tile}/{kind}: empty date in SITS and invalid ID in PDI ({img!r})")
         date = pdi_dates[0]
     elif date not in pdi_dates:
-        raise ValueError(f"{tile}/{kind}: {date} na SITS mas {img!r} na PDI")
+        raise ValueError(f"{tile}/{kind}: {date} in SITS but {img!r} in PDI")
     try:
         return f"{datetime.strptime(date, '%Y-%m-%d'):%Y-%m-%d}"
     except ValueError:
-        raise ValueError(f"{tile}/{kind}: data inválida {date!r}") from None
+        raise ValueError(f"{tile}/{kind}: invalid date {date!r}") from None
 
 
-def cenas_da_planilha(tiles=None):
-    """[(tile, tipo, data)] a partir das abas SITS e PDI."""
+def scenes_from_sheet(tiles=None):
+    """[(tile, kind, date)] from the SITS and PDI tabs."""
     sits = _read_tab("SITS", ["Tile", "Ord."] + [c[0] for c in COLUMNS.values()])
     pdi = _read_tab("PDI", ["Tile BDC"] + [c[1] for c in COLUMNS.values()])
     chosen = list(dict.fromkeys(str(t).strip() for t in (tiles or TILES)))
@@ -133,15 +133,15 @@ def cenas_da_planilha(tiles=None):
                 if re.fullmatch(r"\d+", row["Ord."]) and int(row["Ord."]) >= lo and (hi is None or int(row["Ord."]) <= hi):
                     found.append((int(row["Ord."]), tile))
         chosen = [t for _, t in sorted(found)]
-    errors = [f"tile inválido: {t!r}" for t in chosen if not re.fullmatch(r"\d{6}", t)]
+    errors = [f"invalid tile: {t!r}" for t in chosen if not re.fullmatch(r"\d{6}", t)]
     if not chosen:
-        errors.append("nenhum tile selecionado")
+        errors.append("no tile selected")
 
     jobs, no_image = [], []
     for tile in chosen:
         rs, rp = sits.get(tile, []), pdi.get(tile, [])
         if len(rs) != 1 or len(rp) != 1:
-            errors.append(f"{tile}: {len(rs)} linha(s) na SITS e {len(rp)} na PDI (esperado 1)")
+            errors.append(f"{tile}: {len(rs)} row(s) in SITS and {len(rp)} in PDI (expected 1)")
             continue
         for kind in TYPES_TO_RUN:
             try:
@@ -155,24 +155,24 @@ def cenas_da_planilha(tiles=None):
                 no_image.append(tile)
                 break
     if tiles or TILES:
-        errors += [f"{t}: sem imagem principal na planilha" for t in no_image]
+        errors += [f"{t}: no primary image in the spreadsheet" for t in no_image]
     if errors:
-        raise SystemExit("Problemas na planilha ou na configuração:\n  - " + "\n  - ".join(errors))
+        raise SystemExit("Problems in the spreadsheet or settings:\n  - " + "\n  - ".join(errors))
 
-    print(f"{len(chosen)} tiles, {len(jobs)} cenas ({chosen[0]} ... {chosen[-1]})")
+    print(f"{len(chosen)} tiles, {len(jobs)} scenes ({chosen[0]} ... {chosen[-1]})")
     if no_image:
-        print(f"{len(no_image)} tiles sem imagem na planilha, ignorados: {' '.join(no_image)}")
+        print(f"{len(no_image)} tiles without image in the spreadsheet, skipped: {' '.join(no_image)}")
     return jobs
 
-# ---------------------------------------------------------------- leitura e modelo
+# ---------------------------------------------------------------- reading and model
 
 
-def item_mosaico(tile, date):
-    return next(cat.search(collections=[MOSAICO], query={"bdc:tile": {"eq": tile}},
-                           datetime=f"{date}/{date}").items())
+def mosaic_item(tile, date):
+    return next(catalog.search(collections=[MOSAIC], query={"bdc:tile": {"eq": tile}},
+                               datetime=f"{date}/{date}").items())
 
 
-def ler_mosaico(item, bands, shape_):
+def read_mosaic(item, bands, shape_):
     def rd(b):
         with rasterio.open(item.assets[b].href) as s:
             return s.read(1, out_shape=shape_, resampling=Resampling.nearest)
@@ -181,12 +181,12 @@ def ler_mosaico(item, bands, shape_):
 
 
 def l2a_offset(item):
-    """A partir da baseline 04.00 o L2A guarda reflectância + 1000; o mosaico do BDC não."""
+    """Since processing baseline 04.00, L2A stores reflectance + 1000; the BDC mosaic does not."""
     m = re.search(r"_N(\d{4})_", item.id)
     return 1000 if m and int(m.group(1)) >= 400 else 0
 
 
-def ler_na_grade(href, crs, transform, shape_, offset=0):
+def read_on_grid(href, crs, transform, shape_, offset=0):
     with rasterio.open(href) as src:
         rs = Resampling.nearest if src.res[0] <= 10 else Resampling.bilinear
         with WarpedVRT(src, crs=crs, transform=transform, width=shape_[1], height=shape_[0],
@@ -198,19 +198,19 @@ def ler_na_grade(href, crs, transform, shape_, offset=0):
 
 
 def ocm(b04, b03, b8a):
-    """OmniCloudMask v4: 0 limpo, 1 nuvem espessa, 2 nuvem fina, 3 sombra."""
+    """OmniCloudMask v4: 0 clear, 1 thick cloud, 2 thin cloud, 3 shadow."""
     return omnicloudmask.predict_from_array(
         np.stack([b04, b03, b8a]), inference_device=DEVICE, inference_dtype=DTYPE,
         batch_size=32 if DEVICE == "cuda" else 1, mosaic_device=DEVICE,
     ).squeeze().astype(np.uint8)
 
 
-def brilho(b):
-    """Núcleos de nuvem muito brilhantes que o modelo às vezes deixa passar."""
+def bright(b):
+    """Very bright cloud cores that the model sometimes misses."""
     b02, b04, b11 = (b[k].astype(np.float32) for k in ("B02", "B04", "B11"))
     return (b02 > BRIGHT_MIN) & (b04 > BRIGHT_MIN) & (b02 > BRIGHT_B02_B11 * b11)
 
-# ---------------------------------------------------------------- limpeza e saída
+# ---------------------------------------------------------------- cleanup and output
 
 
 def block_any(a, f):
@@ -218,8 +218,8 @@ def block_any(a, f):
     return a[:h, :w].reshape(h // f, f, w // f, f).any(axis=(1, 3))
 
 
-def limpar(mask10, valid, thick10):
-    """Máscara de 10 m -> grade de 20 m, fecha vãos, preenche buracos e tira manchas pequenas."""
+def clean(mask10, valid, thick10):
+    """10 m mask -> 20 m grid, close gaps, fill small holes and drop small patches."""
     f = round(POLY_RES / PRED_RES)
     valid_p = block_any(valid, f)
     mask = ndi.binary_closing(block_any(mask10, f), S4, iterations=round(CLOSE_M / POLY_RES)) & valid_p
@@ -233,13 +233,13 @@ def limpar(mask10, valid, thick10):
 
     lab, n = ndi.label(mask, S4)
     keep = np.bincount(lab.ravel()) >= MIN_POLY_HA * 10000 / POLY_RES ** 2
-    keep |= np.bincount(lab[block_any(thick10, f)], minlength=n + 1) > 0   # nuvem espessa fica sempre
+    keep |= np.bincount(lab[block_any(thick10, f)], minlength=n + 1) > 0   # thick cloud is always kept
     keep[0] = False
     return keep[lab], valid_p
 
 
-def salvar_zip(mask, transform10, crs, zip_path):
-    """Polígonos (EPSG:4674, campo id) em shapefile compactado. Devolve o número de polígonos."""
+def save_zip(mask, transform10, crs, zip_path):
+    """Polygons (EPSG:4674, field id) as a zipped shapefile. Returns the number of polygons."""
     transform = transform10 * Affine.scale(round(POLY_RES / PRED_RES))
     geoms = [shape(g) for g, _ in shapes(mask.astype(np.uint8), mask=mask, transform=transform)]
     gdf = gpd.GeoDataFrame(geometry=geoms, crs=crs)
@@ -258,7 +258,7 @@ def salvar_zip(mask, transform10, crs, zip_path):
                 zf.write(f, f.name)
         with zipfile.ZipFile(zip_path) as zf:
             if zf.testzip() is not None or set(zf.namelist()) != {f.name for f in files}:
-                raise RuntimeError("zip corrompido")
+                raise RuntimeError("corrupted zip")
     except Exception:
         zip_path.unlink(missing_ok=True)
         raise
@@ -268,30 +268,30 @@ def salvar_zip(mask, transform10, crs, zip_path):
     return len(gdf)
 
 
-def zip_de(pasta, tile, kind):
-    return pasta / f"{NOMES[kind].format(tile=tile)}.zip"
+def zip_path_for(folder, tile, kind):
+    return folder / f"{ZIP_NAMES[kind].format(tile=tile)}.zip"
 
-# ---------------------------------------------------------------- execução
+# ---------------------------------------------------------------- run
 
 
-def executar(pasta, carregar, processar, prefetch):
-    """Roda todas as cenas da planilha (ou os tiles passados na linha de comando).
+def run(folder, load, process, prefetch):
+    """Process every scene in the spreadsheet (or the tiles given on the command line).
 
-    carregar(tile, data) roda em paralelo, adiantando downloads enquanto a GPU trabalha;
-    processar(tile, tipo, data, dados) devolve o texto do log. Cenas já feitas são puladas.
+    load(tile, date) runs in background threads, downloading ahead while the GPU works;
+    process(tile, kind, date, data) returns the log line. Scenes that already have a zip are skipped.
     """
-    jobs = cenas_da_planilha(sys.argv[1:])
-    pasta.mkdir(parents=True, exist_ok=True)
-    todo = [j for j in jobs if not zip_de(pasta, j[0], j[1]).exists()]
-    print(f"{len(jobs) - len(todo)} cenas já feitas; processando {len(todo)} em {DEVICE}\n", flush=True)
+    jobs = scenes_from_sheet(sys.argv[1:])
+    folder.mkdir(parents=True, exist_ok=True)
+    todo = [j for j in jobs if not zip_path_for(folder, j[0], j[1]).exists()]
+    print(f"{len(jobs) - len(todo)} scenes already done; processing {len(todo)} on {DEVICE}\n", flush=True)
 
-    falhas, t0 = [], time.time()
+    failed, t0 = [], time.time()
     with ThreadPoolExecutor(prefetch) as pool:
         queue, pending = deque(), iter(todo)
 
         def refill():
             while len(queue) < prefetch and (job := next(pending, None)) is not None:
-                queue.append((job, pool.submit(carregar, job[0], job[2])))
+                queue.append((job, pool.submit(load, job[0], job[2])))
 
         refill()
         for n in range(1, len(todo) + 1):
@@ -299,20 +299,20 @@ def executar(pasta, carregar, processar, prefetch):
             refill()
             label = f"[{n}/{len(todo)}] {tile} {kind} {date}"
             try:
-                msg = processar(tile, kind, date, fut.result())
+                msg = process(tile, kind, date, fut.result())
                 eta = (time.time() - t0) / n * (len(todo) - n) / 3600
                 print(f"{label} | {msg} | ETA {eta:.1f} h", flush=True)
             except Exception as e:
-                falhas.append((tile, kind))
-                print(f"{label} | ERRO: {type(e).__name__}: {e}", flush=True)
+                failed.append((tile, kind))
+                print(f"{label} | ERROR: {type(e).__name__}: {e}", flush=True)
             del fut
             gc.collect()
             if DEVICE == "cuda":
                 torch.cuda.empty_cache()
 
     print("\n" + "=" * 70)
-    print(f"Cenas: {len(todo)} | ok: {len(todo) - len(falhas)} | falhas: {len(falhas)}"
+    print(f"Scenes: {len(todo)} | ok: {len(todo) - len(failed)} | failed: {len(failed)}"
           f" | {(time.time() - t0) / 3600:.1f} h")
-    for tile, kind in falhas:
-        print(f"  falha: {tile} {kind}")
-    return 1 if falhas else 0
+    for tile, kind in failed:
+        print(f"  failed: {tile} {kind}")
+    return 1 if failed else 0
