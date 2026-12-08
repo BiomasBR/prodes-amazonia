@@ -4,7 +4,7 @@ The PROVENANCE band of S2-16D-2 gives the acquisition day of each pixel. The mod
 S2_L2A-1 scenes of that day, and each pixel takes the label of the pass whose values match the mosaic.
 Then the brightness rule and the cleanup.
 
-Outputs (in common.OUT_DIR): labels/ (OCM class per pixel, used in step 2) and cloud_np_source/ (zips).
+Outputs (in OUT_DIR, set in ocm_prodes.py): labels/ (OCM class per pixel, used in step 2) and cloud_np_source/ (zips).
 Usage: python ocm_source_scenes.py [TILE ...]
 """
 import sys
@@ -14,7 +14,7 @@ from datetime import datetime, timedelta
 import numpy as np
 import rasterio
 
-import common as c
+import ocm_prodes as c
 
 FOLDER = c.OUT_DIR / "cloud_np_source"
 LABELS = c.OUT_DIR / "labels"

@@ -5,7 +5,7 @@
   veto  = thin cloud/shadow flagged only by the mosaic, with no sign in the image and clear in the source scenes
   then the same cleanup as step 1.
 
-Needs the labels from step 1 (common.OUT_DIR/labels). Output: common.OUT_DIR/cloud_np_combined/.
+Needs the labels from step 1 (OUT_DIR/labels). Output: OUT_DIR/cloud_np_combined/ (OUT_DIR is set in ocm_prodes.py).
 Usage: python ocm_combined.py [TILE ...]
 """
 import sys
@@ -13,7 +13,7 @@ import sys
 import numpy as np
 import rasterio
 
-import common as c
+import ocm_prodes as c
 
 FOLDER = c.OUT_DIR / "cloud_np_combined"
 LABELS = c.OUT_DIR / "labels"

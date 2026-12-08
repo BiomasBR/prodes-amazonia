@@ -43,7 +43,7 @@ python ocm_combined.py          # etapa 2: máscara final
 
 Sem argumentos, os scripts processam os tiles selecionados pela coluna "Ord." da aba SITS da planilha de controle. Para rodar só alguns tiles, basta passar os códigos: `python ocm_combined.py 021004 002013`. A planilha é apenas lida. Cenas que já têm zip na pasta de saída são puladas, então uma execução interrompida continua de onde parou.
 
-Os parâmetros ficam no início do [`common.py`](common.py):
+Os parâmetros ficam no início do [`ocm_prodes.py`](ocm_prodes.py):
 
 | Parâmetro | Descrição |
 | --- | --- |
