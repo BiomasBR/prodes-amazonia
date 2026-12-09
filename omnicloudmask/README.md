@@ -12,11 +12,11 @@ O OmniCloudMask foi treinado com cenas de um único dia, e o mosaico do BDC junt
 
 ## Exemplos
 
-Recortes de 5 × 5 km em quatro tiles, com a máscara de nuvem e sombra em vermelho e a porcentagem mascarada no canto de cada painel. As colunas são:
+Recortes de 5 × 5 km em quatro tiles, sobre as imagens de interpretação do Prodes 2026 (composição R = B11, G = B08, B = B04, com o contraste usado na interpretação), com a máscara de nuvem e sombra em vermelho. As colunas são:
 
 | Coluna | Método |
 | --- | --- |
-| Mosaico BDC 16D | Mosaico `S2-16D-2` em cor verdadeira |
+| Mosaico BDC 16D | Imagem de interpretação do Prodes, sem máscara |
 | OCM original | OmniCloudMask (OCM) direto no mosaico, com bandas a 20 m (`mapping_cloud.py`) |
 | OCM + regras | OCM a 10 m com regras de névoa, sombra, datas vizinhas e costura (`new_cloud.py`, pasta `cloud_np`) |
 | OCM S2 L2A | OCM nas cenas Sentinel-2 L2A de cada dia do mosaico (etapa 1) |
