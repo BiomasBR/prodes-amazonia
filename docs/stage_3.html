@@ -2089,9 +2089,17 @@
 
         <section class="subsection">
         <h2 id="sampling"><span class="sec-num">3.1</span>Sampling protocol</h2>
-        
+        <p>Samples are collected in QGIS with Sample Design <sup><a href="#ref3" id="cite3">[3]</a></sup>, a plugin
+          developed by the BiomasBR team. The analyst draws 10 × 10 pixel patches, points or free polygons over the BDC
+          16-day mosaics of the tile, with the Prodes masks and TerraClass maps as reference, and checks each candidate in
+          two charts: its time series of bands and indices, read from the BDC Web Time Series Service (WTSS) and smoothed
+          with a Savitzky-Golay filter, and its spectral signature. Samples go to a central PostgreSQL/PostGIS database, so the
+          segments never need to be copied to the analysts. Auditors reclassify samples in the same interface: in the 2026 campaign,
+          11 analysts collected 14,610 samples in 164 priority tiles, and 87% of the 10,887 audited samples kept their
+          label <sup><a href="#ref4" id="cite4">[4]</a></sup>.</p>
+
         <dl class="st-dl">
-          <dt>Software</dt><dd>QGIS 3.40 or later, at a fixed working scale of 1:10,000.</dd>
+          <dt>Software</dt><dd>QGIS 3.40 or later with Sample Design, at a working scale of up to 1:10,000.</dd>
           <dt>Images</dt><dd>16-day composites of the BDC cube (the same used by Prodes), RGB B11 · B08 · B04, July of each
             Prodes year.</dd>
           <dt>Years</dt><dd>Three Prodes years: the current one and the two before it (for example 08/2025, 08/2024 and 08/2023).</dd>
@@ -2113,7 +2121,7 @@
             learn that these peaks (clouds) and dips (shadows) are normal.</li>
         </ul>
 
-        <p>The time series of a candidate sample can be checked in QGIS with the WTSS plugin, using the collection
+        <p>The time series of a candidate sample is checked in the plugin, using the collection
           <em>Sentinel-2/MSI Level-2A Data Cube LCF 16 days</em>, bands B02 to B12, B8A, EVI, NBR and NDVI, from 01/08/2022 to
           31/07/2025. Samples are stored as polygons with the attributes below; class labels use capitalised words joined by
           underscores, with no accents or spaces.</p>
@@ -2296,6 +2304,13 @@ samples &lt;- <span class="nf">sits_get_data</span>(
           <div style="font-family:var(--sans);font-size:.9rem;line-height:1.9">
             <div id="ref1"><a href="#ref1">[1] </a>Simões, R., Câmara, G., Queiroz, G., Souza, F., Andrade, P., Santos, L., Carvalho, A., &amp; Ferreira, K. (2021). Satellite Image Time Series Analysis for Big Earth Observation Data. <em>Remote Sensing, 13</em>(13), 2428. <a href="https://doi.org/10.3390/rs13132428" target="_blank">https://doi.org/10.3390/rs13132428</a></div>
             <div id="ref2"><a href="#ref2">[2] </a>Câmara, G., Simões, R., Souza, F., et al. <em>Satellite Image Time Series Analysis on Earth Observation Data Cubes</em> (online book). <a href="https://e-sensing.github.io/sitsbook/" target="_blank">https://e-sensing.github.io/sitsbook/</a></div>
+            <div id="ref3"><a href="#cite3">[3] </a>Cunha, M. A. (2026). <em>Sample Design: QGIS plugin for collecting
+              and auditing training samples</em> (version 0.76). GitHub. <a href="https://github.com/migualex/sample-design"
+              target="_blank">https://github.com/migualex/sample-design</a></div>
+            <div id="ref4"><a href="#cite4">[4] </a>Cunha, M. A., Silva, J. Q., Correia, G. G., Salgado, G. P. L., Messias,
+              C. G., Camilotti, V. L., Santos Junior, L. C., Amaral, S., &amp; Almeida, C. A. (2027). Sample Design: plugin
+              para coleta e auditoria de amostras de treinamento na semiautomatização do Prodes. In <em>Anais do XXII
+              Simpósio Brasileiro de Sensoriamento Remoto (SBSR)</em>. In press.</div>
           </div>
         </section>
 
