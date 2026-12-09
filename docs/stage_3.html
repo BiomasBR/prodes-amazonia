@@ -2129,37 +2129,7 @@
         </section>
 
         <section class="subsection">
-        <h2 id="classes"><span class="sec-num">3.2</span>Classes</h2>
-        <p>The legend of the Amazon forest areas has 17 classes in three groups. The colours are the ones used in the maps.</p>
-        <table class="lib-table st-classes">
-        <thead><tr><th>Class</th><th>Label in Portuguese</th></tr></thead>
-        <tbody>
-        <tr><td class="grp" colspan="2">Natural</td></tr>
-        <tr><td><span class="st-sw" style="background:#89E1E1"></span>Wetland</td><td>Area_Inundavel</td></tr>
-        <tr><td><span class="st-sw" style="background:#0394F2"></span>Water</td><td>Corpo_Dagua</td></tr>
-        <tr><td><span class="st-sw" style="background:#FFFFFF"></span>Dune</td><td>Duna</td></tr>
-        <tr><td><span class="st-sw" style="background:#FFF2CC"></span>River_Sandbar</td><td>Banco_Areia</td></tr>
-        <tr><td><span class="st-sw" style="background:#1E8449"></span>Forest</td><td>Floresta</td></tr>
-        <tr><td><span class="st-sw" style="background:#00FF00"></span>Riparian_Forest</td><td>Floresta_Riparia</td></tr>
-        <tr><td><span class="st-sw" style="background:#55AA52"></span>Mountainside_Forest</td><td>Floresta_De_Encosta</td></tr>
-        <tr><td><span class="st-sw" style="background:#8BCF5B"></span>Transition_Forest</td><td>Floresta_Transicional</td></tr>
-        <tr><td><span class="st-sw" style="background:#BBFCAC"></span>Non_Forest_Natural_Vegetation</td><td>Vegetacao_Natural_Nao_Florestal</td></tr>
-        <tr><td class="grp" colspan="2">Degradation</td></tr>
-        <tr><td><span class="st-sw" style="background:#B0BB5C"></span>Degradation</td><td>Degradacao</td></tr>
-        <tr><td><span class="st-sw" style="background:#B82815"></span>Degradation_Fire</td><td>Degradacao_Por_Fogo</td></tr>
-        <tr><td class="grp" colspan="2">Deforestation</td></tr>
-        <tr><td><span class="st-sw" style="background:#E3509F"></span>Clear_Cut_Bare_Soil</td><td>Corte_Raso_Solo_Exposto</td></tr>
-        <tr><td><span class="st-sw" style="background:#EBEB1E"></span>Clear_Cut_Herbaceous</td><td>Corte_Raso_Herbaceas</td></tr>
-        <tr><td><span class="st-sw" style="background:#000000"></span>Clear_Cut_Burned_Area</td><td>Corte_Raso_Fogo</td></tr>
-        <tr><td><span class="st-sw" style="background:#C49077"></span>Clear_Cut_Trees</td><td>Corte_Raso_Arvores_Remanescentes</td></tr>
-        <tr><td><span class="st-sw" style="background:#D8BE4A"></span>Clear_Cut_Herbaceous_Trees</td><td>Corte_Raso_Herbaceas_Arvores_Remanescentes</td></tr>
-        <tr><td><span class="st-sw" style="background:#7372C8"></span>Mining</td><td>Mineracao</td></tr>
-        </tbody>
-        </table>
-        </section>
-
-        <section class="subsection">
-        <h2 id="key"><span class="sec-num">3.3</span>Interpretation key</h2>
+        <h2 id="key"><span class="sec-num">3.2</span>Interpretation key</h2>
         <p>Examples of each class as the interpreter sees it: a 1.2 × 0.9 km window of the BDC 16-day mosaic with a
           10 × 10 pixel sample patch (yellow square, 100 × 100 m), and the mean temporal pattern of the samples. Click an
           image to open it at full size.</p>
@@ -2286,7 +2256,7 @@
         </section>
 
         <section class="subsection">
-        <h2 id="time_series"><span class="sec-num">3.4</span>Time series extraction</h2>
+        <h2 id="time_series"><span class="sec-num">3.3</span>Time series extraction</h2>
         <p>The script reads the most recent sample file of the eco region (<code>training-samples_&lt;eco&gt;_&lt;date&gt;.gpkg</code>)
           and builds a cube of the same tiles with the ten Sentinel-2 bands, NDVI, NBR, EVI and the CLOUD band. The cube covers
           the three years that end one year before the image date, so it holds 46 to 48 dates; the script stops if the
@@ -2626,7 +2596,7 @@ samples &lt;- <span class="nf">sits_get_data</span>(
       var tocAside = document.getElementById('page-toc');
       if (!tocNav || !tocAside) return;
 
-      var sectionIds = ['time_sampling', 'sampling', 'classes', 'key', 'time_series', 'references'];
+      var sectionIds = ['time_sampling', 'sampling', 'key', 'time_series', 'references'];
       var tocLinks = [];
 
       sectionIds.forEach(function (id) {
