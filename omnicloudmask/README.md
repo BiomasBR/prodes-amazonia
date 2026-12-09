@@ -6,7 +6,7 @@
   <img src="https://img.shields.io/badge/CUDA-NVIDIA-76B900?logo=nvidia&logoColor=white" alt="CUDA NVIDIA" />
 </p>
 
-Máscara de nuvem e sombra de nuvem para as imagens do Prodes, feita sobre os mosaicos Sentinel-2 de 16 dias do Brazil Data Cube (`S2-16D-2`) (FERREIRA et al., 2020) com o modelo OmniCloudMask (WRIGHT et al., 2025). O produto é um shapefile compactado por cena, primária e secundária de cada tile, no mesmo formato da pasta `cloud_np`.
+Máscara de nuvem e sombra de nuvem para as imagens do Prodes, feita sobre os mosaicos Sentinel-2 de 16 dias do Brazil Data Cube (`S2-16D-2`) (FERREIRA et al., 2020) com o modelo OmniCloudMask (WRIGHT et al., 2025). O produto é um shapefile compactado por cena, primária e secundária de cada tile.
 
 O OmniCloudMask foi treinado com cenas de um único dia, e o mosaico do BDC junta, em cada pixel, a observação menos nublada de 16 dias. Nas emendas entre datas e nos véus de névoa, o modelo erra mais. Por isso ele roda duas vezes, no mosaico e nas cenas Sentinel-2 L2A de cada dia que formou o mosaico, e as duas respostas são conferidas com o próprio mosaico antes de entrar na máscara.
 
@@ -17,8 +17,8 @@ Recortes de 5 × 5 km em quatro tiles, sobre as imagens de interpretação do Pr
 | Coluna | Método |
 | --- | --- |
 | Mosaico BDC 16D | Imagem de interpretação do Prodes, sem máscara |
-| OCM original | OmniCloudMask (OCM) direto no mosaico, com bandas a 20 m (`mapping_cloud.py`) |
-| OCM + regras | OCM a 10 m com regras de névoa, sombra, datas vizinhas e costura (`new_cloud.py`, pasta `cloud_np`) |
+| OCM original | OmniCloudMask (OCM) direto no mosaico, com bandas a 20 m |
+| OCM + regras | OCM a 10 m com regras de névoa, sombra, datas vizinhas e costura |
 | OCM S2 L2A | OCM nas cenas Sentinel-2 L2A de cada dia do mosaico (etapa 1) |
 | OCM 16D + S2 L2A | Combinação do OCM no mosaico com o OCM nas cenas L2A (etapa 2, máscara final) |
 
@@ -121,8 +121,8 @@ Enquanto a GPU processa uma cena, as próximas já estão sendo baixadas em para
 
 Antes do método combinado, foram usados ou testados:
 
-- OmniCloudMask direto no mosaico, com bandas a 20 m (`mapping_cloud.py`). Marca bem o centro das nuvens, mas deixa passar névoa, bordas e sombras.
-- Método com regras (`new_cloud.py`), usado na `cloud_np`: OmniCloudMask a 10 m mais regras de névoa, sombra, comparação com mosaicos vizinhos e costura por data da `PROVENANCE`. Pega muito mais nuvem, mas a regra de costura mascarou blocos de floresta limpa em vários tiles.
+- OmniCloudMask direto no mosaico, com bandas a 20 m. Marca bem o centro das nuvens, mas deixa passar névoa, bordas e sombras.
+- Método com regras: OmniCloudMask a 10 m mais regras de névoa, sombra, comparação com mosaicos vizinhos e costura por data da `PROVENANCE`. Pega muito mais nuvem, mas a regra de costura mascarou blocos de floresta limpa em vários tiles.
 - Banda SCL do Sentinel-2. O BDC já usa a SCL para montar o mosaico, então as nuvens que sobram são justamente as que ela não detectou. Em seis cenas, de 68% a 98% do que a SCL marcava já estava na máscara, e o restante era floresta limpa.
 - Limiar sobre a probabilidade do modelo e faixa de segurança em volta das nuvens. Nenhum dos dois melhorou o resultado; a faixa engrossava demais a máscara.
 
