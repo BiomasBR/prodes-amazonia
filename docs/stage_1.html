@@ -2158,15 +2158,165 @@
             produced by chlorophyll absorption.
           </p>
 
-          <figure id="fig-svd" style="text-align: center;">
-            <figcaption style="margin-bottom: 6px;">
-              <strong>Figure 1.1:</strong>
-              Spectral mixing spaces for Sentinel 2 mosaics.
-            </figcaption>
-            <img src="figures/svd.png" style="max-width:450px;">
-            <figcaption style="margin-top: 6px; font-size: 0.9em;">
-              Source: Small &amp; Sousa (2022).
-            </figcaption>
+          <figure id="fig-svd" class="mx-fig">
+            <figcaption class="mx-cap"><strong>Figure 1.1:</strong> Spectral mixing space of Sentinel-2 in the Red × NIR plane.</figcaption>
+            <style>
+              .mx-fig { margin: 1.4rem 0; font-family: var(--sans); }
+              .mx-cap { text-align: center; margin-bottom: .6rem; font-size: .95rem; color: var(--text); }
+              .mx-box { display: grid; grid-template-columns: minmax(0, 1fr) 230px; gap: 1.2rem; align-items: center;
+                        border: 1px solid var(--border); border-radius: 8px; padding: 1rem 1.1rem; background: var(--bg); }
+              @media (max-width: 760px) { .mx-box { grid-template-columns: 1fr; } }
+              .mx-svg { width: 100%; height: auto; display: block; touch-action: none; user-select: none; }
+              .mx-svg text { font-family: var(--sans); fill: var(--text-muted); font-size: 11px; }
+              .mx-svg .mx-axis { stroke: var(--text-muted); stroke-width: 1; }
+              .mx-svg .mx-grid { stroke: var(--border); stroke-width: 1; }
+              .mx-svg .mx-pts circle { fill: var(--text-muted); }
+              .mx-svg .mx-tri { fill: none; stroke: var(--text-muted); stroke-width: 1.2; stroke-dasharray: 4 4; }
+              .mx-svg .mx-em circle { stroke: var(--bg); stroke-width: 2; }
+              .mx-svg .mx-em text { font-size: 12.5px; font-weight: 700; fill: var(--text); }
+              .mx-svg .mx-lbl { font-size: 12px; font-style: italic; fill: var(--text-muted); }
+              .mx-svg .mx-px { cursor: grab; outline: none; }
+              .mx-svg .mx-px:active { cursor: grabbing; }
+              .mx-svg .mx-px circle.dot { fill: var(--text); }
+              .mx-svg .mx-px circle.ring { fill: var(--bg); stroke: var(--text); stroke-width: 2; }
+              .mx-svg .mx-px:focus-visible circle.ring { stroke: var(--link); stroke-width: 3; }
+              .mx-svg .mx-guide { stroke: var(--text-faint); stroke-width: 1; stroke-dasharray: 2 3; }
+              .mx-side h4 { margin: 0 0 .5rem; font-size: .78rem; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); }
+              .mx-row { display: grid; grid-template-columns: 74px 1fr 40px; align-items: center; gap: .45rem; margin: .32rem 0; font-size: .82rem; color: var(--text); }
+              .mx-bar { height: 8px; border-radius: 4px; background: var(--border-light); overflow: hidden; }
+              .mx-bar span { display: block; height: 100%; border-radius: 4px; transition: width .08s; }
+              .mx-val { text-align: right; font-family: var(--mono); font-size: .76rem; color: var(--text); }
+              .mx-dn { margin: .7rem 0 .8rem; font-family: var(--mono); font-size: .74rem; color: var(--text-muted); }
+              .mx-chips { display: flex; flex-wrap: wrap; gap: .35rem; }
+              .mx-chips button { font: .74rem var(--sans); padding: .25rem .6rem; border-radius: 999px; cursor: pointer;
+                                 border: 1px solid var(--border); background: var(--bg-alt); color: var(--text); }
+              .mx-chips button:hover, .mx-chips button[aria-pressed="true"] { border-color: var(--text-muted); }
+              .mx-hint { margin-top: .7rem; font-size: .72rem; color: var(--text-muted); line-height: 1.45; }
+              .mx-src { text-align: center; margin-top: .5rem; font-size: .8rem; color: var(--text-muted); }
+            </style>
+            <div class="mx-box">
+              <svg class="mx-svg" viewBox="0 0 540 420" role="img" aria-labelledby="mx-title">
+                <title id="mx-title">Scatter of Sentinel-2 pixels in Red (B04) versus NIR (B08), forming a triangle whose apexes are the Soil, Vegetation and Dark endmembers. A draggable pixel shows its fractions.</title>
+                <g class="mx-grid-g"></g>
+                <g class="mx-pts"></g>
+                <polygon class="mx-tri"></polygon>
+                <g class="mx-guides"></g>
+                <text class="mx-lbl" id="mx-sands">Sands</text>
+                <g class="mx-ems"></g>
+                <g class="mx-px" tabindex="0" role="slider" aria-label="Mixed pixel: drag, or use the arrow keys" aria-valuetext="">
+                  <circle class="ring" r="7"></circle><circle class="dot" r="3"></circle>
+                </g>
+              </svg>
+              <div class="mx-side">
+                <h4>Fractions of the pixel</h4>
+                <div class="mx-row"><span>Soil</span><div class="mx-bar"><span data-k="0"></span></div><span class="mx-val" data-v="0"></span></div>
+                <div class="mx-row"><span>Vegetation</span><div class="mx-bar"><span data-k="1"></span></div><span class="mx-val" data-v="1"></span></div>
+                <div class="mx-row"><span>Dark</span><div class="mx-bar"><span data-k="2"></span></div><span class="mx-val" data-v="2"></span></div>
+                <div class="mx-dn">B04 <span id="mx-red"></span> · B08 <span id="mx-nir"></span> DN</div>
+                <div class="mx-chips" aria-label="Typical pixels">
+                  <button type="button" data-f="0.05,0.75,0.20">Forest</button>
+                  <button type="button" data-f="0.45,0.45,0.10">Pasture</button>
+                  <button type="button" data-f="0.85,0.05,0.10">Bare soil</button>
+                  <button type="button" data-f="0.25,0.15,0.60">Burned</button>
+                  <button type="button" data-f="0.03,0.02,0.95">Water</button>
+                </div>
+                <div class="mx-hint">Drag the pixel inside the triangle. Its position is a linear mix of the three endmembers, and the
+                  fractions are what the mixture model returns as the SOIL, VEG and DARK bands.</div>
+              </div>
+            </div>
+            <figcaption class="mx-src">Illustrative drawing: apexes are the inner endmembers used in this stage (B04 and B08);
+              the point cloud is synthetic. Adapted from Small &amp; Sousa (2022) <sup><a href="#ref6">[6]</a></sup>.</figcaption>
+            <script>
+            (function () {
+              var svg = document.querySelector('#fig-svd .mx-svg'); if (!svg) return;
+              var NS = 'http://www.w3.org/2000/svg';
+              // endmembers of the stage script (DN): [B04 red, B08 NIR]
+              var EM = [[3028, 3566], [410, 5495], [280, 135]];
+              var NAME = ['Soil', 'Vegetation', 'Dark'], COL = ['#b8763e', '#2f9e4f', '#4a5a80'];
+              var X0 = 62, X1 = 520, Y0 = 392, Y1 = 22, XMAX = 6000, YMAX = 6500;
+              function sx(r) { return X0 + r / XMAX * (X1 - X0); }
+              function sy(n) { return Y0 - n / YMAX * (Y0 - Y1); }
+              function el(t, a, p) { var e = document.createElementNS(NS, t); for (var k in a) e.setAttribute(k, a[k]); (p || svg).appendChild(e); return e; }
+              // grid and axes
+              var g = svg.querySelector('.mx-grid-g');
+              for (var v = 0; v <= XMAX; v += 1000) {
+                el('line', { x1: sx(v), x2: sx(v), y1: Y0, y2: Y1, 'class': v ? 'mx-grid' : 'mx-axis' }, g);
+                el('text', { x: sx(v), y: Y0 + 15, 'text-anchor': 'middle' }, g).textContent = v ? (v / 1000) + 'k' : '0';
+              }
+              for (v = 0; v <= YMAX; v += 1000) {
+                el('line', { x1: X0, x2: X1, y1: sy(v), y2: sy(v), 'class': v ? 'mx-grid' : 'mx-axis' }, g);
+                el('text', { x: X0 - 7, y: sy(v) + 4, 'text-anchor': 'end' }, g).textContent = v ? (v / 1000) + 'k' : '0';
+              }
+              el('text', { x: (X0 + X1) / 2, y: 418, 'text-anchor': 'middle' }, g).textContent = 'Red · B04 (DN)';
+              el('text', { x: 14, y: (Y0 + Y1) / 2, 'text-anchor': 'middle', transform: 'rotate(-90 14 ' + (Y0 + Y1) / 2 + ')' }, g).textContent = 'NIR · B08 (DN)';
+              // synthetic pixels: mixtures of the endmembers plus noise (seeded, same drawing every time)
+              var s = 7; function rnd() { s |= 0; s = s + 0x6D2B79F5 | 0; var t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }
+              function gau() { return Math.sqrt(-2 * Math.log(rnd() + 1e-9)) * Math.cos(2 * Math.PI * rnd()); }
+              var pts = svg.querySelector('.mx-pts'), frag = document.createDocumentFragment();
+              function mix(f) { return [f[0] * EM[0][0] + f[1] * EM[1][0] + f[2] * EM[2][0], f[0] * EM[0][1] + f[1] * EM[1][1] + f[2] * EM[2][1]]; }
+              for (var i = 0; i < 3200; i++) {
+                var u = rnd(), f, p = null;
+                if (u < 0.42) { var a = Math.pow(rnd(), 0.6), so = rnd() * 0.12; f = [so, a * (1 - so), (1 - a) * (1 - so)]; }          // forest and shadow
+                else if (u < 0.72) { var fs = 0.15 + rnd() * 0.65, fv = rnd() * (1 - fs); f = [fs, fv, 1 - fs - fv]; }                // pasture, soil, crops
+                else if (u < 0.88) { var fd = Math.pow(rnd(), 0.5); f = [(1 - fd) * rnd(), 0, 0]; f[1] = (1 - fd) - f[0]; f[2] = fd; } // water, burned, wet
+                else { var t = rnd(); var r = 3000 + t * 2400 + gau() * 180, n = 3550 + t * 1500 + gau() * 200; p = [r, n]; } // sands, beyond the soil apex
+                if (!p) { p = mix(f); p[0] += gau() * 90; p[1] += gau() * 160; }
+                if (p[0] < 0 || p[1] < 0 || p[0] > XMAX || p[1] > YMAX) continue;
+                var c = document.createElementNS(NS, 'circle');
+                c.setAttribute('cx', sx(p[0]).toFixed(1)); c.setAttribute('cy', sy(p[1]).toFixed(1)); c.setAttribute('r', 1.3);
+                c.setAttribute('fill-opacity', 0.22); frag.appendChild(c);
+              }
+              pts.appendChild(frag);
+              var sands = svg.querySelector('#mx-sands'); sands.setAttribute('x', sx(4700)); sands.setAttribute('y', sy(5250));
+              // triangle and endmembers
+              svg.querySelector('.mx-tri').setAttribute('points', EM.map(function (e) { return sx(e[0]) + ',' + sy(e[1]); }).join(' '));
+              var ems = svg.querySelector('.mx-ems'), OFF = [[12, 4, 'start'], [12, -4, 'start'], [12, -8, 'start']];
+              EM.forEach(function (e, k) {
+                var gg = el('g', { 'class': 'mx-em' }, ems);
+                el('circle', { cx: sx(e[0]), cy: sy(e[1]), r: 6.5, fill: COL[k] }, gg);
+                el('text', { x: sx(e[0]) + OFF[k][0], y: sy(e[1]) + OFF[k][1], 'text-anchor': OFF[k][2] }, gg).textContent = NAME[k];
+                el('title', {}, gg).textContent = NAME[k] + ' endmember: B04 ' + e[0] + ', B08 ' + e[1] + ' DN';
+              });
+              // draggable mixed pixel
+              var px = svg.querySelector('.mx-px'), guides = svg.querySelector('.mx-guides'), F = [0.45, 0.45, 0.10];
+              var bars = document.querySelectorAll('#fig-svd .mx-bar span'), vals = document.querySelectorAll('#fig-svd .mx-val');
+              bars.forEach(function (b, k) { b.style.background = COL[k]; });
+              function bary(x, y) {
+                var A = EM.map(function (e) { return [sx(e[0]), sy(e[1])]; });
+                var d = (A[1][1] - A[2][1]) * (A[0][0] - A[2][0]) + (A[2][0] - A[1][0]) * (A[0][1] - A[2][1]);
+                var a = ((A[1][1] - A[2][1]) * (x - A[2][0]) + (A[2][0] - A[1][0]) * (y - A[2][1])) / d;
+                var b = ((A[2][1] - A[0][1]) * (x - A[2][0]) + (A[0][0] - A[2][0]) * (y - A[2][1])) / d;
+                var f = [Math.max(0, a), Math.max(0, b), Math.max(0, 1 - a - b)], t = f[0] + f[1] + f[2];
+                return f.map(function (z) { return z / t; });
+              }
+              function draw() {
+                var p = mix(F), x = sx(p[0]), y = sy(p[1]);
+                px.setAttribute('transform', 'translate(' + x + ',' + y + ')');
+                guides.innerHTML = '';
+                EM.forEach(function (e, k) { el('line', { x1: x, y1: y, x2: sx(e[0]), y2: sy(e[1]), 'class': 'mx-guide', 'stroke-opacity': 0.25 + F[k] }, guides); });
+                F.forEach(function (z, k) { bars[k].style.width = (z * 100).toFixed(1) + '%'; vals[k].textContent = Math.round(z * 100) + '%'; });
+                document.getElementById('mx-red').textContent = Math.round(p[0]);
+                document.getElementById('mx-nir').textContent = Math.round(p[1]);
+                px.setAttribute('aria-valuetext', 'Soil ' + Math.round(F[0] * 100) + '%, Vegetation ' + Math.round(F[1] * 100) + '%, Dark ' + Math.round(F[2] * 100) + '%');
+              }
+              function toSvg(ev) { var pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY; return pt.matrixTransform(svg.getScreenCTM().inverse()); }
+              var drag = false;
+              function chips(off) { document.querySelectorAll('#fig-svd .mx-chips button').forEach(function (b) { b.setAttribute('aria-pressed', 'false'); }); }
+              svg.addEventListener('pointerdown', function (ev) { drag = true; svg.setPointerCapture(ev.pointerId); var q = toSvg(ev); F = bary(q.x, q.y); chips(); draw(); });
+              svg.addEventListener('pointermove', function (ev) { if (!drag) return; var q = toSvg(ev); F = bary(q.x, q.y); draw(); });
+              svg.addEventListener('pointerup', function () { drag = false; });
+              px.addEventListener('keydown', function (ev) {
+                var p = mix(F), x = sx(p[0]), y = sy(p[1]), d = ev.shiftKey ? 12 : 4;
+                if (ev.key === 'ArrowLeft') x -= d; else if (ev.key === 'ArrowRight') x += d;
+                else if (ev.key === 'ArrowUp') y -= d; else if (ev.key === 'ArrowDown') y += d; else return;
+                ev.preventDefault(); F = bary(x, y); chips(); draw();
+              });
+              document.querySelectorAll('#fig-svd .mx-chips button').forEach(function (b) {
+                b.addEventListener('click', function () { F = b.dataset.f.split(',').map(Number); chips(); b.setAttribute('aria-pressed', 'true'); draw(); });
+              });
+              draw();
+            })();
+            </script>
           </figure>
 
           <p>
