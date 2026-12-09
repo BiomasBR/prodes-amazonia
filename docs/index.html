@@ -2230,7 +2230,7 @@
           </div>
 
           <p>Since 1988, the National Institute for Space Research (INPE) has mapped annual forest clearing in the
-            Brazilian Amazon from satellite imagery through the Deforestation Monitoring Project (Prodes)
+            Brazilian Amazon from satellite imagery through Prodes, its annual monitoring system of native vegetation suppression
             <sup><a href="#ref1" id="cite1">[1]</a></sup><sup><a href="#ref7" id="cite7">[7]</a></sup>. Over more than
             three decades, Prodes has become one of the most consistent forest monitoring programs in the world:
             1,787 articles in 576 journals have cited or used its data <sup><a href="#ref3" id="cite3">[3]</a></sup>.</p>
@@ -2244,29 +2244,31 @@
           </figure>
 
           <p>Building on this experience, the Brazilian Biomes Satellite Monitoring Program (BiomasBR) was created to
-            extend native vegetation monitoring to the whole Brazilian territory. In 2022, the program began to map
-            non-forest vegetation as well, and brought the knowledge gained with the Amazon series to the other biomes:
+            extend native vegetation monitoring to the whole Brazilian territory. Prodes began to map the non-forest
+            vegetation of the Amazon as well, and brought the knowledge gained with the Amazon series to the other biomes:
             the Atlantic Forest, Caatinga, Cerrado, Pampa and Pantanal <sup><a href="#ref4" id="cite4">[4]</a></sup>.</p>
 
           <p>The Prodes Amazônia methodology has also been refined to reduce the uncertainty in detecting land-use and
             land-cover change. Landsat-8/9 imagery at 30 m gave way to 16-day Sentinel-2 image cubes from the Brazil Data
             Cube (BDC) at 10 m <sup><a href="#ref5" id="cite5">[5]</a></sup>, and Sentinel-1 radar imagery was added to
             the analysis. Combining sensors is an important step toward more robust and timely monitoring of
-            environmental change <sup><a href="#ref6" id="cite6">[6]</a></sup>. The minimum mapping unit was reduced from
+            environmental change <sup><a href="#ref6" id="cite6">[6]</a></sup>: since 2024, radar images have made it
+            possible to observe 100% of the Amazon and to narrow the window of image dates from 177 to 48 days
+            <sup><a href="#ref10" id="cite10">[10]</a></sup>. The minimum mapping unit was reduced from
             6.25 ha to 1 ha <sup><a href="#ref1">[1]</a></sup>, and the mapping scale changed from 1:75,000 to 1:50,000.</p>
 
-          <p>Society increasingly demands faster and more accurate information on deforestation, which supports a wide
-            range of public policies and private-sector decisions in Brazil, and several studies have sought to improve
-            monitoring systems in that direction <sup><a href="#ref8" id="cite8">[8]</a></sup><sup><a href="#ref9"
-                id="cite9">[9]</a></sup>. Producing this information, however, remains costly and time-consuming, and it
-            relies on extensive manual work by many analysts <sup><a href="#ref9">[9]</a></sup>.</p>
+          <p>These changes increased the volume of data and the analysis effort of a process that was already costly,
+            slow and largely manual. Deep learning applied to space-time data has given promising results in detecting
+            deforestation in the Amazon <sup><a href="#ref8" id="cite8">[8]</a></sup>, and global maps of forest cover
+            change show the potential of image time series for this purpose <sup><a href="#ref9"
+                id="cite9">[9]</a></sup>.</p>
 
-          <p>This guide describes a structural transition in biome-scale deforestation monitoring: the use of artificial
-            intelligence (AI) to support the visual interpretation of deforestation polygons. The aim is to make
-            processing more efficient while keeping the accuracy that Prodes has historically achieved. Specifically,
-            the work trains and evaluates a Temporal Convolutional Neural Network (TempCNN) to classify Sentinel-2 image
-            time series in the Brazilian Amazon with the sits R package, and assesses its performance, limitations and
-            challenges for operational deforestation monitoring.</p>
+          <p>In 2026, Prodes added a pre-classification stage based on artificial intelligence (AI). A Temporal
+            Convolutional Neural Network (TempCNN), trained with the sits R package, classifies Sentinel-2 image time
+            series and delivers draft polygons that analysts confirm, label or discard, and auditors then review
+            <sup><a href="#ref10">[10]</a></sup><sup><a href="#ref11" id="cite11">[11]</a></sup>. The aim is to make
+            the mapping more efficient while keeping the accuracy that Prodes has historically achieved: automation does
+            not replace visual analysis, which remains essential to correct classification errors.</p>
 
           <div class="callout note">
             <div class="callout-title">Source code</div>
@@ -2574,14 +2576,21 @@ prodes.amz/               <span class="c"># working directory</span>
               Chini, L., Justice, C. O., &amp; Townshend, J. R. G. (2013). High-Resolution Global Maps of 21st-Century
               Forest Cover Change. <em>Science, 342</em>(6160), 850–853. <a href="https://doi.org/10.1126/science.1244693"
                 target="_blank">https://doi.org/10.1126/science.1244693</a></div>
+            <div id="ref10"><a href="#cite10">[10] </a>Messias, C. G., Camilotti, V. L., Correia, G. G., et al. (2027).
+              Methodological innovation of Prodes Amazon: use of new sensors, time series and artificial intelligence. In
+              <em>Anais do XXII Simpósio Brasileiro de Sensoriamento Remoto (SBSR)</em>. In press.</div>
+            <div id="ref11"><a href="#cite11">[11] </a>Correia, G. G., Cunha, I. P., Salgado, G. P. L., et al. (2027).
+              Semiautomatização do Prodes Amazônia utilizando rede neural convolucional de séries temporais de imagens
+              Sentinel-2. In <em>Anais do XXII Simpósio Brasileiro de Sensoriamento Remoto (SBSR)</em>. In press.</div>
           </div>
 
           <h2 id="about">About this guide</h2>
           <p>This website was developed by the BiomasBR Amazônia team: Cassiano Messias, Miguel Alexandre da Cunha,
-            Guilherme Gomes Correa, Gustavo Piva Lopes Salgado and Igor Cunha. We thank the Brazil Data Cube team,
-            especially Gilberto Câmara, for his contributions and continuous support. This work was supported by the
-            National Council for Scientific and Technological Development (CNPq) and the National Institute for Space
-            Research (INPE).</p>
+            Guilherme Gomes Correia, Gustavo Piva Lopes Salgado and Igor Cunha. We thank the team led by Gilberto Câmara
+            for the technical guidance on the use of the sits package. This work was supported by the National Council
+            for Scientific and Technological Development (CNPq), grant 422354/2023-6, hosted and executed by the National
+            Institute for Space Research (INPE), and by the United Nations Development Programme (UNDP), BRA 19/005 GCF
+            REDD+ Brazil (PIMS#6121).</p>
 
           <div class="page-nav">
             <a class="pnav-btn pnav-next" href="stage_1.html"><span class="pnav-dir">Next →</span><span

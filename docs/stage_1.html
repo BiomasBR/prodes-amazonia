@@ -2101,7 +2101,7 @@
             data while simultaneously highlighting
             the specific land-surface information required for a given application. When operating at the temporal and
             spatial scales demanded by large-area
-            monitoring programs this data compression without information loss becomes operationally indispensable.
+            monitoring programs, this compression with little loss of the relevant information becomes indispensable.
           </p>
 
           <p>
@@ -2114,23 +2114,10 @@
             <sup><a href="#ref5" id="cite5">[5]</a></sup>.
           </p>
 
-          <p>
-            The quality of any unmixing result depends critically on the selection of appropriate endmembers. By
-            definition, an endmember can be identified in two principal ways: directly from the imagery itself, or from
-            spectral
-            libraries assembled through field campaigns
-            and laboratory measurements. In well-studied areas under continuous environmental monitoring, the choice of
-            endmembers is often relatively
-            straightforward, since representative surface types are already known.</p>
+          <p>The quality of the unmixing depends on the choice of endmembers, which can be taken from the image itself or
+            from spectral libraries built from field and laboratory measurements.</p>
 
-          <p>When working with
-            unfamiliar scenes or attempting to extract
-            specific information not previously characterized, systematic experimentation is required. Users working
-            with surface reflectance data generally
-            find the process more intuitive, as the shape of reflectance curves provides direct physical insight into
-            the nature of candidate pure pixels.
-          </p>
-
+          
           <p>
             In the present analysis, rather than deriving endmembers directly from the imagery, we adopted the globally
             standardized endmembers proposed
@@ -2319,7 +2306,8 @@
           </figure>
 
           <p>
-            We used the inner endmembers (Si and Vi) recommended by the authors, which are derived from the interior
+            We used the dark endmember (D) and the inner substrate and vegetation endmembers (Si and Vi) recommended by the
+            authors; the inner ones are derived from the interior
             apexes of the mixing space rather than from extreme outlier pixels.
             This choice produces more physically plausible fraction estimates and avoids the dynamic range compression
             that occurs when sand spectra are used as the Substrate endmember.

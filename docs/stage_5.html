@@ -2145,7 +2145,7 @@ class_map &lt;- <span class="nf">sits_label_classification</span>(
         <p>Entropy is zero when one class takes all the probability and grows as the probabilities spread over several classes.
           The script computes it block by block, multiplies it by 10,000 and saves it as an unsigned 16-bit raster with DEFLATE
           compression. A box plot of the entropy by class marks the 90th percentile, a quick way to see which classes the model
-          confuses most.</p>
+          confuses most. The entropy raster also guides where to collect samples in new sampling rounds.</p>
         <table class="lib-table st-plain">
         <thead><tr><th>Output</th><th>File</th></tr></thead>
         <tbody>

@@ -2082,8 +2082,9 @@
           <p class="page-subtitle">Training samples and the time series extracted from them</p>
         </div>
         <p class="st-script">Script <a href="https://github.com/BiomasBR/prodes-amazonia/blob/dev/scripts/02.1_time_series_sampling.R" target="_blank" rel="noopener"><code>02.1_time_series_sampling.R</code></a></p>
-        <p>The classifier learns from samples drawn by a team of interpreters over the segments of Stage 2. Each sample is a
-          segment labelled with one class of the interpretation key below. The script then reads the time series of every
+        <p>The classifier learns from samples collected by analysts and reviewed by auditors, following the Prodes
+          interpretation criteria. Each sample is a patch of 10 × 10 pixels (100 × 100 m) labelled with one class of the
+          interpretation key below. The script then reads the time series of every
           sample from the Sentinel-2 cube, and these series are the training data of Stage 4.</p>
 
         <section class="subsection">
@@ -2096,14 +2097,15 @@
           <dt>Years</dt><dd>Three Prodes years: the current one and the two before it (for example 08/2025, 08/2024 and 08/2023).</dd>
           <dt>Auxiliary data</dt><dd>Hydrography mask, mask of the opposite formation (non-forest when sampling forest),
             accumulated deforestation mask up to the previous year, Prodes deforestation of the current year and the BDC tile grid.</dd>
-          <dt>Tiles</dt><dd>Forest areas: <code>012014</code>, <code>012015</code>, <code>013014</code> and <code>013015</code>.</dd>
+          <dt>Tiles</dt><dd>Priority tiles of each eco region (Acre, Mato Grosso, Pará and Roraima). The first round used the
+            test tiles <code>012014</code>, <code>012015</code>, <code>013014</code> and <code>013015</code>, near Porto Velho (RO).</dd>
         </dl>
 
         <p>When collecting the samples:</p>
         <ul class="st-list">
           <li>Take at least <strong>10 samples of each class per tile</strong>, observed on the last July cube (28/07/2025 in 2025).</li>
           <li>Spread the samples over the whole tile, ideally one per patch of the class, and never right next to each other.</li>
-          <li>Heterogeneous samples are welcome, but take central segments of each patch and avoid the edges with other classes.</li>
+          <li>Heterogeneous samples are welcome, but place the patch in the centre of the area of the class and avoid the edges with other classes.</li>
           <li>Do not take deforestation samples inside the accumulated deforestation mask, and do not take uncertain samples.</li>
           <li>Mixed classes must keep the same mix: <em>Degradation</em> has more forest (green) than bare soil (magenta),
             while <em>Clear cut with remaining trees</em> has more bare soil than forest.</li>
@@ -2184,7 +2186,7 @@
           <div>
             <div class="key-name"><span class="st-sw" style="background:#B0BB5C"></span>Degradation</div>
             <div class="key-ids">Degradação</div>
-            <p>Forest with small canopy openings from selective logging or degradation without a clear pattern. Choose segments where the forest shows magenta or light-green disturbances. Leave out small or scattered fire openings that are already regenerating. Outside the mask.</p>
+            <p>Forest with small canopy openings from selective logging or degradation without a clear pattern. Place the patch where the forest shows magenta or light-green disturbances. Leave out small or scattered fire openings that are already regenerating. Outside the mask.</p>
           </div>
           <figure><a class="zoom" href="figures/sampling_key/degradation_img.webp" target="_blank"><img src="figures/sampling_key/degradation_img.webp" alt="Degradation: Sentinel-2 composite" loading="lazy"></a><figcaption>BDC 16-day mosaic · B11 B08 B04 · 28/07/2025</figcaption></figure>
           <figure class="ts"><svg class="ts-svg" viewBox="0 0 260 150" role="img" aria-label="Degradation: temporal pattern of B11, B12, NBR over three years"><line x1="30" x2="252" y1="116.0" y2="116.0" class="ts-grid"/><text x="25" y="119.0" text-anchor="end">0.0</text><line x1="30" x2="252" y1="63.0" y2="63.0" class="ts-grid"/><text x="25" y="66.0" text-anchor="end">0.4</text><line x1="30" x2="252" y1="10.0" y2="10.0" class="ts-grid"/><text x="25" y="13.0" text-anchor="end">0.8</text><text x="61.1" y="129" text-anchor="middle">Jan</text><text x="135.1" y="129" text-anchor="middle">Jan</text><text x="209.1" y="129" text-anchor="middle">Jan</text><g class="ts-lines"><path d="M30.0,94.8 C33.1,94.1 42.3,91.3 48.5,90.8 C54.7,90.4 60.8,91.5 67.0,92.2 C73.2,92.8 79.3,94.6 85.5,94.8 C91.7,95.0 97.8,94.1 104.0,93.5 C110.2,92.8 116.3,90.8 122.5,90.8 C128.7,90.8 134.8,92.8 141.0,93.5 C147.2,94.1 153.3,95.0 159.5,94.8 C165.7,94.6 171.8,93.3 178.0,92.2 C184.2,91.0 190.3,88.6 196.5,88.2 C202.7,87.7 208.8,89.1 215.0,89.5 C221.2,89.9 227.3,91.0 233.5,90.8 C239.7,90.6 248.9,88.6 252.0,88.2" stroke="#e8604c"/><path d="M30.0,106.7 C33.1,106.3 42.3,104.5 48.5,104.1 C54.7,103.6 60.8,103.6 67.0,104.1 C73.2,104.5 79.3,106.3 85.5,106.7 C91.7,107.2 97.8,107.2 104.0,106.7 C110.2,106.3 116.3,104.3 122.5,104.1 C128.7,103.9 134.8,105.0 141.0,105.4 C147.2,105.8 153.3,106.9 159.5,106.7 C165.7,106.5 171.8,105.0 178.0,104.1 C184.2,103.2 190.3,101.6 196.5,101.4 C202.7,101.2 208.8,102.3 215.0,102.8 C221.2,103.2 227.3,104.3 233.5,104.1 C239.7,103.9 248.9,101.9 252.0,101.4" stroke="#2f9e5b"/><path d="M30.0,25.9 C33.1,27.0 42.3,31.0 48.5,32.5 C54.7,34.1 60.8,35.6 67.0,35.2 C73.2,34.7 79.3,31.2 85.5,29.9 C91.7,28.5 97.8,26.8 104.0,27.2 C110.2,27.7 116.3,31.2 122.5,32.5 C128.7,33.9 134.8,35.6 141.0,35.2 C147.2,34.7 153.3,31.0 159.5,29.9 C165.7,28.8 171.8,26.3 178.0,28.6 C184.2,30.8 190.3,39.1 196.5,43.1 C202.7,47.1 208.8,51.1 215.0,52.4 C221.2,53.7 227.3,49.8 233.5,51.1 C239.7,52.4 248.9,58.8 252.0,60.4" stroke="#4582ec"/></g><line x1="34" x2="48" y1="143" y2="143" stroke="#e8604c" class="ts-leg"/><text x="52" y="146">B11</text><line x1="96" x2="110" y1="143" y2="143" stroke="#2f9e5b" class="ts-leg"/><text x="114" y="146">B12</text><line x1="158" x2="172" y1="143" y2="143" stroke="#4582ec" class="ts-leg"/><text x="176" y="146">NBR</text></svg><figcaption>Temporal pattern · B11 B12 NBR (illustrative)</figcaption></figure>
@@ -2239,7 +2241,7 @@
           <div>
             <div class="key-name"><span class="st-sw" style="background:#EBEB1E"></span>Clear cut with vegetation</div>
             <div class="key-ids">Corte Raso com Vegetação</div>
-            <p>Clearing of the current year taken over by non-native herbaceous plants. Light green and smooth; pick segments without magenta. Outside the mask.</p>
+            <p>Clearing of the current year taken over by non-native herbaceous plants. Light green and smooth; pick areas without magenta. Outside the mask.</p>
           </div>
           <figure><a class="zoom" href="figures/sampling_key/clear_cut_herbaceous_img.webp" target="_blank"><img src="figures/sampling_key/clear_cut_herbaceous_img.webp" alt="Clear cut with vegetation: Sentinel-2 composite" loading="lazy"></a><figcaption>BDC 16-day mosaic · B11 B08 B04 · 28/07/2025</figcaption></figure>
           <figure class="ts"><svg class="ts-svg" viewBox="0 0 260 150" role="img" aria-label="Clear cut with vegetation: temporal pattern of B05, B07, EVI over three years"><line x1="30" x2="252" y1="116.0" y2="116.0" class="ts-grid"/><text x="25" y="119.0" text-anchor="end">0.0</text><line x1="30" x2="252" y1="63.0" y2="63.0" class="ts-grid"/><text x="25" y="66.0" text-anchor="end">0.4</text><line x1="30" x2="252" y1="10.0" y2="10.0" class="ts-grid"/><text x="25" y="13.0" text-anchor="end">0.8</text><text x="61.1" y="129" text-anchor="middle">Jan</text><text x="135.1" y="129" text-anchor="middle">Jan</text><text x="209.1" y="129" text-anchor="middle">Jan</text><g class="ts-lines"><path d="M30.0,102.8 C33.1,102.5 42.3,101.4 48.5,101.4 C54.7,101.4 60.8,102.1 67.0,102.8 C73.2,103.4 79.3,105.0 85.5,105.4 C91.7,105.8 97.8,105.8 104.0,105.4 C110.2,105.0 116.3,103.2 122.5,102.8 C128.7,102.3 134.8,102.3 141.0,102.8 C147.2,103.2 153.3,105.2 159.5,105.4 C165.7,105.6 171.8,104.7 178.0,104.1 C184.2,103.4 190.3,102.3 196.5,101.4 C202.7,100.5 208.8,98.8 215.0,98.8 C221.2,98.8 227.3,100.8 233.5,101.4 C239.7,102.1 248.9,102.5 252.0,102.8" stroke="#e8604c"/><path d="M30.0,76.2 C33.1,75.6 42.3,72.9 48.5,72.3 C54.7,71.6 60.8,71.4 67.0,72.3 C73.2,73.2 79.3,76.2 85.5,77.6 C91.7,78.9 97.8,81.1 104.0,80.2 C110.2,79.3 116.3,73.4 122.5,72.3 C128.7,71.2 134.8,72.7 141.0,73.6 C147.2,74.5 153.3,76.5 159.5,77.6 C165.7,78.7 171.8,78.9 178.0,80.2 C184.2,81.5 190.3,85.1 196.5,85.5 C202.7,86.0 208.8,84.6 215.0,82.9 C221.2,81.1 227.3,76.5 233.5,74.9 C239.7,73.4 248.9,73.8 252.0,73.6" stroke="#2f9e5b"/><path d="M30.0,31.2 C33.1,31.2 42.3,31.0 48.5,31.2 C54.7,31.4 60.8,30.8 67.0,32.5 C73.2,34.3 79.3,40.7 85.5,41.8 C91.7,42.9 97.8,41.1 104.0,39.2 C110.2,37.2 116.3,30.3 122.5,29.9 C128.7,29.4 134.8,35.0 141.0,36.5 C147.2,38.0 153.3,37.4 159.5,39.2 C165.7,40.9 171.8,43.1 178.0,47.1 C184.2,51.1 190.3,58.4 196.5,63.0 C202.7,67.6 208.8,77.1 215.0,74.9 C221.2,72.7 227.3,55.5 233.5,49.8 C239.7,44.0 248.9,42.0 252.0,40.5" stroke="#4582ec"/></g><line x1="34" x2="48" y1="143" y2="143" stroke="#e8604c" class="ts-leg"/><text x="52" y="146">B05</text><line x1="96" x2="110" y1="143" y2="143" stroke="#2f9e5b" class="ts-leg"/><text x="114" y="146">B07</text><line x1="158" x2="172" y1="143" y2="143" stroke="#4582ec" class="ts-leg"/><text x="176" y="146">EVI</text></svg><figcaption>Temporal pattern · B05 B07 EVI (illustrative)</figcaption></figure>
@@ -2259,10 +2261,10 @@
         <h2 id="time_series"><span class="sec-num">3.3</span>Time series extraction</h2>
         <p>The script reads the most recent sample file of the eco region (<code>training-samples_&lt;eco&gt;_&lt;date&gt;.gpkg</code>)
           and builds a cube of the same tiles with the ten Sentinel-2 bands, NDVI, NBR, EVI and the CLOUD band. The cube covers
-          the three years that end one year before the image date, so it holds 46 to 48 dates; the script stops if the
+          two Prodes years (August to July) that end one year before the image date, so it holds 46 to 48 dates; the script stops if the
           timeline does not match. Labels are translated with <code>class_config.txt</code>.</p>
         <p><code>sits_get_data()</code> then draws 16 points inside each polygon and keeps them as separate series
-          (<code>pol_avg = FALSE</code>), so every sample adds the variability within its segment.</p>
+          (<code>pol_avg = FALSE</code>), so every sample adds the variability within its patch.</p>
         <div class="code-block">
           <div class="code-header">
             <div class="code-dots"><div class="cd cd-r"></div><div class="cd cd-y"></div><div class="cd cd-g"></div></div>

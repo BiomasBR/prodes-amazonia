@@ -2101,9 +2101,8 @@
           <p>
             Building on this concept, the first step of the OBIA procedure in <code>sits</code> is to select a data cube
             for segmentation, along with the function that will perform this task.
-            The package provides a generic <code>sits_segment</code> function, enabling users to choose among different
-            segmentation algorithms. Currently, two options are available:
-            <code>sits_snic</code>, which implements the Simple Non-Iterative Clustering (SNIC) algorithm.
+            The package provides the generic <code>sits_segment</code> function, which takes the segmentation algorithm
+            as an argument; here it is <code>sits_snic</code>, the Simple Non-Iterative Clustering (SNIC) algorithm.
           </p>
 
           <p>
@@ -2112,7 +2111,7 @@
                 id="cite2">[2]</a></sup>, where the algorithm is formally introduced and discussed.
             Three parameters control the output: <code>spacing</code> (target segment radius in pixels),
             <code>compactness</code> (trade-off between spectral and spatial homogeneity),
-            and <code>padding</code> (border pixel handling).
+            and <code>padding</code> (border pixel handling). The values used are 10, 0.3 and 0, respectively.
           </p>
 
           <!--<p>
@@ -2145,13 +2144,11 @@
           </p>
 
           <p>
-            The result of the segmentation is shown below (Figure <a href="#fig-seg">2.1</a>) and demonstrates adherence
-            of the segmentation to the one-month cube.
-            Merging the cube was necessary because using only the fractions could lead to the omission of data visible
-            in the optical imagery, such as deforestation with vegetation.
-
-            The cube used for segmentation has two dates: the image date read from the control sheet and the 16-day
-            composite before it. After each tile, the script compares the extent of the segments with the BDC tile grid.
+            The segmentation runs on a cube of the last two images of the Prodes year: the image date read from the
+            control sheet and the 16-day composite before it. This cube merges the fractions of the mixture model with
+            the optical bands. The fractions help to separate areas where vegetation and bare soil are mixed, mainly in
+            degradation, while the optical bands keep features that the fractions alone would miss, such as
+            deforestation with vegetation. Figure <a href="#fig-seg">2.1</a> shows the result. After each tile, the script compares the extent of the segments with the BDC tile grid.
             A tile passes when the segments cover it within one pixel; tiles that fall on another tile or cover it only
             in part are listed in a final report, so they can be run again before classification.
           </p>
