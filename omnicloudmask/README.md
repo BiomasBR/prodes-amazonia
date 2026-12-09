@@ -12,13 +12,21 @@ O OmniCloudMask foi treinado com cenas de um único dia, e o mosaico do BDC junt
 
 ## Exemplos
 
-Recortes de 5 × 5 km em quatro tiles, com os polígonos de nuvem e sombra em vermelho. As colunas mostram o mosaico do BDC, o OmniCloudMask aplicado direto ao mosaico a 20 m (método anterior), o método com regras usado na `cloud_np`, o OmniCloudMask só nas cenas originais e o método combinado, que é o desta pasta.
+Recortes de 5 × 5 km em quatro tiles, com a máscara de nuvem e sombra em vermelho e a porcentagem mascarada no canto de cada painel. As colunas são:
+
+| Coluna | Método |
+| --- | --- |
+| Mosaico BDC 16D | Mosaico `S2-16D-2` em cor verdadeira |
+| OCM original | OmniCloudMask (OCM) direto no mosaico, com bandas a 20 m (`mapping_cloud.py`) |
+| OCM + regras | OCM a 10 m com regras de névoa, sombra, datas vizinhas e costura (`new_cloud.py`, pasta `cloud_np`) |
+| OCM S2 L2A | OCM nas cenas Sentinel-2 L2A de cada dia do mosaico (etapa 1) |
+| OCM 16D + S2 L2A | Combinação do OCM no mosaico com o OCM nas cenas L2A (etapa 2, máscara final) |
 
 <p align="center">
   <img src="docs/comparacao_metodos.png" width="100%" alt="Comparação entre métodos de máscara de nuvem em quatro tiles" />
 </p>
 
-No tile 021004, o método com regras mascarou blocos inteiros de floresta limpa, que vieram de outra data do mosaico com um tom um pouco diferente; no combinado esses blocos saem e as nuvens pequenas ficam. No 002013 e no 002015, a máscara das cenas originais avança sobre a floresta em volta das nuvens daquele dia e chega a cobrir um riacho; no combinado essa sobra é cortada. No 003011, a sombra escura que só aparece na cena original continua marcada.
+No tile 008005, o método com regras mascarou 76% do recorte, quase tudo floresta limpa: são blocos que vieram de outra data do mosaico, com um tom de verde um pouco diferente, e que a regra de costura marcou inteiros. No 007005, o OCM original e o método com regras cobrem grandes áreas de floresta sem nuvem. No 007003 e no 005010, a máscara das cenas originais avança sobre a floresta em volta das nuvens daquele dia e chega a 70% e 62% do recorte. Em todos os casos, o combinado fica só com as nuvens e as sombras visíveis no mosaico.
 
 Em área total, a máscara combinada fica próxima à do método com regras (diferença de 0 a 1,4 ponto percentual nas cenas comparadas). A diferença está na posição dos polígonos, com menos floresta limpa mascarada.
 
@@ -80,7 +88,7 @@ Para cada dia presente na `PROVENANCE`, o script busca as cenas L2A daquele dia 
 
 O resultado é um rótulo de 0 a 3 por pixel, gravado em `labels/`. A etapa 1 também grava uma máscara só com esses rótulos, em `cloud_np_source/`, usada para comparação.
 
-Sozinha, essa máscara tem um problema: os pixels que o BDC aproveitou de um dia nublado ficam colados nas nuvens daquele dia, e o modelo tende a marcar uma faixa larga em volta delas. Na figura de exemplos, é o que acontece nos tiles 002013 e 002015.
+Sozinha, essa máscara tem um problema: os pixels que o BDC aproveitou de um dia nublado ficam colados nas nuvens daquele dia, e o modelo tende a marcar uma faixa larga em volta delas. Na figura de exemplos, é o que acontece nos tiles 007003 e 005010.
 
 ### 3.4 Etapa 2: combinação
 
@@ -118,13 +126,21 @@ Antes do método combinado, foram usados ou testados:
 - Banda SCL do Sentinel-2. O BDC já usa a SCL para montar o mosaico, então as nuvens que sobram são justamente as que ela não detectou. Em seis cenas, de 68% a 98% do que a SCL marcava já estava na máscara, e o restante era floresta limpa.
 - Limiar sobre a probabilidade do modelo e faixa de segurança em volta das nuvens. Nenhum dos dois melhorou o resultado; a faixa engrossava demais a máscara.
 
+Depois do método combinado, três ajustes foram testados e não adotados, porque o ganho foi pequeno ou negativo:
+
+- Aceitar a passagem do dia mesmo quando ela difere do mosaico em mais de 100. Nas cenas com mais pixels nessa situação (19% a 28% do tile), a diferença vem de uma variação radiométrica de um dia inteiro entre o L2A e o mosaico, e a máscara final mudou em no máximo 0,5% dos pixels.
+- Vetar também a nuvem espessa marcada só no mosaico, quando as cenas originais dizem limpo e não há sinal de névoa. Saíram de 0,06% a 1,1% da máscara, mas sobretudo bordas de nuvens reais.
+- Modelos do CloudSEN12 (AYBAR et al., 2022), UNetMobV2 e SEnSeIv2, como segunda opinião. Treinados em L1C com 13 bandas, eles acrescentaram no máximo 1,9% ao combinado e deixaram de fora nuvens evidentes no mosaico L2A.
+
 ## 6. Limitações
 
 - Ainda não há avaliação quantitativa. As comparações foram feitas visualmente, e o próximo passo é uma amostra de pontos interpretados para medir omissão e inclusão.
-- O modelo às vezes marca nuvem espessa sobre floresta escura no mosaico (tile 001014). Como nuvem espessa não é vetada, essas manchas ficam na máscara.
+- Faixas de névoa fina que cobrem uma data inteira do mosaico podem ficar de fora, quando nem o OCM no mosaico a 10 m nem o OCM nas cenas originais as marcam (por exemplo, tiles 005009 e 006011). O método com regras pegava parte delas com a regra de costura, ao custo dos blocos de floresta limpa.
 - Os rótulos da etapa 1 podem servir para ajuste fino (fine-tuning) do modelo com dados do BDC, desde que antes se retire deles a faixa marcada em excesso em volta das nuvens.
 
 ## Referências
+
+AYBAR, C. et al. CloudSEN12, a global dataset for semantic understanding of cloud and cloud shadow in Sentinel-2. **Scientific Data**, v. 9, 782, 2022. DOI: 10.1038/s41597-022-01878-2.
 
 FERREIRA, K. R. et al. Earth observation data cubes for Brazil: requirements, methodology and products. **Remote Sensing**, v. 12, n. 24, 4033, 2020. DOI: 10.3390/rs12244033.
 
