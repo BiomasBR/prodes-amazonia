@@ -2079,71 +2079,27 @@
           </div>
           <p class="st-script">Script <a href="https://github.com/BiomasBR/prodes-amazonia/blob/dev/scripts/01_segmentation.R" target="_blank" rel="noopener"><code>01_segmentation.R</code></a> · section 2.1, together with the segmentation</p>
 
-          <p>
-            The concept of spectral mixture in remote sensing imagery was first formally articulated by Shimabukuro
-            (1987) <sup><a href="#ref1" id="cite1">[1]</a></sup>,
-            building on earlier observations by researchers such as Horwitz et al. (1971) <sup><a href="#ref2"
-                id="cite2">[2]</a></sup> and Detchmendy &amp; Pace (1972) <sup><a href="#ref3" id="cite3">[3]</a></sup>.
-            The core challenge arises when attempting to correctly classify pixels that contain a mixture of surface
-            materials rather than
-            a single, spectrally pure cover type.
-          </p>
+          <p>The linear spectral mixture model decomposes the reflectance of each pixel into the fractions of a few
+            spectrally pure components, the endmembers. The concept was formalised by Shimabukuro (1987)
+            <sup><a href="#ref1" id="cite1">[1]</a></sup>, building on Horwitz et al. (1971) <sup><a href="#ref2"
+                id="cite2">[2]</a></sup> and Detchmendy &amp; Pace (1972) <sup><a href="#ref3" id="cite3">[3]</a></sup>,
+            to deal with pixels that mix several surface materials. Fraction images reduce the volume of multispectral
+            data while highlighting the information each application needs, and have long been used in Prodes Digital,
+            Deter and the mapping of burned areas in the Amazon <sup><a href="#ref4" id="cite4">[4]</a></sup>.</p>
 
-          <p>
-            Fraction images generated through spectral mixture analysis have found application in a wide range of
-            articles.
-            In Brazil, they have been central to large-scale initiatives such as Digital Prodes and Deter. Beyond
-            deforestation monitoring, fraction images
-            have also been used in regional projects to quantify burned areas across the Amazon biome <sup><a
-                href="#ref4" id="cite4">[4]</a></sup>.</p>
+          <p>The function <code>sits_mixture_model</code> estimates, for every pixel, the fractions of
+            <strong>Soil, Vegetation and Dark (SVD)</strong> with Non-Negative Least Squares (NNLS)
+            <sup><a href="#ref5" id="cite5">[5]</a></sup>. Instead of deriving the endmembers from the image, we adopted
+            the global endmembers of the Sentinel-2/MSI spectral mixing space proposed by Small &amp; Sousa (2022)
+            <sup><a href="#ref6" id="cite6">[6]</a></sup>, built from more than 13 billion spectra of 110 tiles around
+            the world: the dark endmember (D) and the inner substrate and vegetation endmembers (Si and Vi). Taken from
+            the interior apexes of the mixing space, the inner endmembers give more plausible fractions and avoid the
+            loss of dynamic range caused by sand spectra.</p>
 
-          <p>The value of fraction images in these contexts lies in their ability to reduce the volume of multispectral
-            data while simultaneously highlighting
-            the specific land-surface information required for a given application. When operating at the temporal and
-            spatial scales demanded by large-area
-            monitoring programs, this compression with little loss of the relevant information becomes indispensable.
-          </p>
-
-          <p>
-            In practice, the linear spectral mixture model decomposes each pixel's reflectance spectrum into the
-            fractional contributions of a small number
-            of spectrally pure components. The function <code>sits_mixture_model</code> implements this approach by
-            estimating, for every pixel, the proportions
-            of three endmembers — <strong>Soil, Vegetation, and Dark (SVD)</strong> — using Non-Negative Least Squares
-            (NNLS) optimization
-            <sup><a href="#ref5" id="cite5">[5]</a></sup>.
-          </p>
-
-          <p>The quality of the unmixing depends on the choice of endmembers, which can be taken from the image itself or
-            from spectral libraries built from field and laboratory measurements.</p>
-
-          
-          <p>
-            In the present analysis, rather than deriving endmembers directly from the imagery, we adopted the globally
-            standardized endmembers proposed
-            by Small &amp; Sousa (2022) <sup><a href="#ref6" id="cite6">[6]</a></sup>, which offer a physically grounded
-            and
-            sensor-specific framework for spectral
-            unmixing of Sentinel-2/MSI data. Their study assembled a composite spectral feature space from 110 image
-            tiles collected at spectral diversity
-            hotspots distributed worldwide, encompassing more than 13 billion individual spectra across a broad range of
-            terrestrial biomes, land cover types,
-            and climatic regions.
-          </p>
-
-          <p>
-            Figure <a href="#fig-svd">1.1</a> illustrates this geometry through a scatterplot of pixel reflectances in
-            the Red (x-axis) and Near-Infrared
-            (y-axis) feature space, expressed as digital numbers (DNs). Considering the spectral properties of the three
-            SVD endmembers, each surface type
-            occupies a characteristic region of this space: pixels dominated by <strong>water or shadow</strong> cluster
-            near the origin, reflecting low energy
-            in both bands; pixels dominated by <strong>exposed soil</strong> scatter toward higher values along both
-            axes; and pixels dominated by
-            <strong>green vegetation</strong> shift strongly toward the y-axis, owing to the characteristically high NIR
-            reflectance and low red reflectance
-            produced by chlorophyll absorption.
-          </p>
+          <p>In the Red × NIR plane (Figure <a href="#fig-svd">1.1</a>), water and shadow lie near the origin, bare soil
+            toward high values of both bands, and green vegetation toward the NIR axis, because chlorophyll absorbs red
+            light while leaves reflect strongly in the near infrared. Every pixel is a mix of these three apexes, and the
+            endmember values used in the script are listed below.</p>
 
           <figure id="fig-svd" class="mx-fig">
             <figcaption class="mx-cap"><strong>Figure 1.1:</strong> Spectral mixing space of Sentinel-2 in the Red × NIR plane.</figcaption>
@@ -2305,21 +2261,6 @@
             </script>
           </figure>
 
-          <p>
-            We used the dark endmember (D) and the inner substrate and vegetation endmembers (Si and Vi) recommended by the
-            authors; the inner ones are derived from the interior
-            apexes of the mixing space rather than from extreme outlier pixels.
-            This choice produces more physically plausible fraction estimates and avoids the dynamic range compression
-            that occurs when sand spectra are used as the Substrate endmember.
-            All the parameters are included in the script below.
-          </p>
-
-          <!--<p> 
-<figcaption style="text-align: center; margin-top: 6px;">
- <strong>Linear Spectral Mixture Model (LSMM) for Feature Extraction.</strong> 
-</figcaption>
-</p>-->
-
           <div class="code-block">
   <div class="code-header">
     <div class="code-dots"><div class="cd cd-r"></div><div class="cd cd-y"></div><div class="cd cd-g"></div></div>
@@ -2342,82 +2283,40 @@ endmembers &lt;- <span class="nf">tibble::tribble</span>(
 )</pre>
 </div>
 
-          <p>
-          </p>
+          <p>The <strong>Soil</strong> fraction (Figure <a href="#fig-soil">1.2</a>) is high on exposed soil, sand,
+            rock and built-up surfaces, such as recent clearings and prepared fields. The <strong>Vegetation</strong>
+            fraction (Figure <a href="#fig-veg">1.3</a>) follows the cover of green, photosynthetically active
+            vegetation, from forest canopy to pasture and crops, and the <strong>Dark</strong> fraction (Figure
+            <a href="#fig-dark">1.4</a>) marks targets that reflect little light: water, recent burns and shadows.
+            Assigning Soil, Vegetation and Dark to red, green and blue gives the <strong>SVD composite</strong> (Figure
+            <a href="#fig-comp">1.5</a>), in which forest appears green, bare or degraded land reddish, and water or
+            burned areas dark blue to black.</p>
 
-          <p>
-            The <strong>Soil fraction</strong> represents the proportion of each pixel occupied by exposed soil, sand,
-            rock outcrops, or impervious surfaces such as roads and urban infrastructure (Figure <a
-              href="#fig-soil">1.2</a>).
-            High values are typically associated with recently deforested areas, prepared agricultural land, bare soil
-            between crop rows, or densely built environments.
-          </p>
-
-          <figure id="fig-soil" style="text-align: center;">
-            <figcaption style="margin-bottom: 6px;">
-              <strong>Figure 1.2:</strong>
-              Soil fraction.
-            </figcaption>
-            <img src="figures/mlme_soil.png" style="max-width:550px;">
-            <figcaption style="margin-top: 6px; font-size: 0.9em;">
-            </figcaption>
-          </figure>
-
-          <p>
-            The <strong>Vegetation fraction</strong> captures the proportion of each pixel covered by green,
-            photosynthetically active vegetation (Figure <a href="#fig-veg">1.3</a>).
-            Elevated values indicate dense forest canopy, vigorous pastureland, or crops at peak growth stages. This
-            fraction is particularly sensitive to vegetation health and canopy density,
-            making it a valuable proxy for biomass and land cover monitoring.
-          </p>
-
-          <figure id="fig-veg" style="text-align: center;">
-            <figcaption style="margin-bottom: 6px;">
-              <strong>Figure 1.3:</strong>
-              Vegetation fraction.
-            </figcaption>
-            <img src="figures/mlme_veg.png" style="max-width:550px;">
-            <figcaption style="margin-top: 6px; font-size: 0.9em;">
-            </figcaption>
-          </figure>
-
-          <p>
-            The <strong>Dark fraction</strong> encompasses surface elements that absorb most incoming solar radiation
-            and reflect very little back to the sensor (Figure <a href="#fig-dark">1.4</a>).
-            It captures a diverse set of targets, including water bodies (rivers, lakes, and reservoirs), recently
-            burned areas (charcoal and ash deposits), and shadows.
-          </p>
-
-          <figure id="fig-dark" style="text-align: center;">
-            <figcaption style="margin-bottom: 6px;">
-              <strong>Figure 1.4:</strong>
-              Dark fraction.
-            </figcaption>
-            <img src="figures/mlme_dark.png" style="max-width:550px;">
-            <figcaption style="margin-top: 6px; font-size: 0.9em;">
-            </figcaption>
-          </figure>
-
-          <p>
-            Together, these three fractions can be combined into a single, expressive visualization. By assigning the
-            Soil, Vegetation, and Dark fractions to the Red, Green, and Blue channels,
-            respectively, a false-color composite known as the <strong>SVD composition</strong> is produced (Figure <a
-              href="#fig-comp">1.5</a>).
-            This representation offers an intuitive and powerful summary of landscape dynamics: forested areas appear in
-            vivid green, exposed or degraded land in reddish tones,
-            and water bodies or burned areas in dark blue to black. The SVD composite is widely used in deforestation
-            monitoring, land use mapping, and change detection over Brazilian biomes.
-          </p>
-
-          <figure id="fig-comp" style="text-align: center;">
-            <figcaption style="margin-bottom: 6px;">
-              <strong>Figure 1.5:</strong>
-              SVD composition.
-            </figcaption>
-            <img src="figures/mlme_s2_comp.png" style="max-width:550px;">
-            <figcaption style="margin-top: 6px; font-size: 0.9em;">
-            </figcaption>
-          </figure>
+          <div class="frac-grid">
+            <style>
+              .frac-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem 1.4rem; margin: 1.2rem 0 1.6rem; }
+              .frac-grid figure { margin: 0; text-align: center; }
+              .frac-grid img { display: block; width: 100%; height: auto; border-radius: 6px; border: 1px solid var(--border); }
+              .frac-grid figcaption { margin-top: .45rem; font-size: .9rem; color: var(--text); }
+              @media (max-width: 700px) { .frac-grid { grid-template-columns: 1fr; } }
+            </style>
+            <figure id="fig-soil" class="frac-fig">
+              <img src="figures/mlme_soil.png" alt="Soil fraction" loading="lazy">
+              <figcaption><strong>Figure 1.2:</strong> Soil fraction.</figcaption>
+            </figure>
+            <figure id="fig-veg" class="frac-fig">
+              <img src="figures/mlme_veg.png" alt="Vegetation fraction" loading="lazy">
+              <figcaption><strong>Figure 1.3:</strong> Vegetation fraction.</figcaption>
+            </figure>
+            <figure id="fig-dark" class="frac-fig">
+              <img src="figures/mlme_dark.png" alt="Dark fraction" loading="lazy">
+              <figcaption><strong>Figure 1.4:</strong> Dark fraction.</figcaption>
+            </figure>
+            <figure id="fig-comp" class="frac-fig">
+              <img src="figures/mlme_s2_comp.png" alt="SVD composite" loading="lazy">
+              <figcaption><strong>Figure 1.5:</strong> SVD composite.</figcaption>
+            </figure>
+          </div>
 
           <!-- ═══ REFERENCES ════════════════════════════════════════════════════════ -->
           <section id="references_s1" class="section">

@@ -2089,7 +2089,7 @@
 
         <section class="subsection">
         <h2 id="sampling"><span class="sec-num">3.1</span>Sampling protocol</h2>
-        <p>All interpreters follow the same set-up, so that samples from different people are comparable.</p>
+        
         <dl class="st-dl">
           <dt>Software</dt><dd>QGIS 3.40 or later, at a fixed working scale of 1:10,000.</dd>
           <dt>Images</dt><dd>16-day composites of the BDC cube (the same used by Prodes), RGB B11 · B08 · B04, July of each
@@ -2115,7 +2115,8 @@
 
         <p>The time series of a candidate sample can be checked in QGIS with the WTSS plugin, using the collection
           <em>Sentinel-2/MSI Level-2A Data Cube LCF 16 days</em>, bands B02 to B12, B8A, EVI, NBR and NDVI, from 01/08/2022 to
-          31/07/2025. Samples are stored as polygons with the attributes below.</p>
+          31/07/2025. Samples are stored as polygons with the attributes below; class labels use capitalised words joined by
+          underscores, with no accents or spaces.</p>
 
         <table class="lib-table st-plain">
         <thead><tr><th>Field</th><th>Content</th><th>Example</th></tr></thead>
@@ -2127,7 +2128,7 @@
         <tr><td><code>tile</code></td><td>BDC tile of the sample</td><td>012015</td></tr>
         </tbody>
         </table>
-        <p>Class labels use capitalised words joined by underscores, with no accents or spaces.</p>
+        
         </section>
 
         <section class="subsection">
@@ -2205,7 +2206,7 @@
           <div>
             <div class="key-name"><span class="st-sw" style="background:#E3509F"></span>Clear cut</div>
             <div class="key-ids">Corte Raso</div>
-            <p>Clear cut of the current year with bare soil: bright magenta, smooth texture, no remaining trees.</p>
+            <p>Clear cut of the current year with bare soil and no remaining trees. Bright magenta with a smooth texture. Outside the mask.</p>
           </div>
           <figure><a class="zoom" href="figures/sampling_key/clear_cut_img.webp" target="_blank"><img src="figures/sampling_key/clear_cut_img.webp" alt="Clear cut: Sentinel-2 composite" loading="lazy"></a><figcaption>BDC 16-day mosaic · B11 B08 B04 · 28/07/2025</figcaption></figure>
           <figure class="ts"><svg class="ts-svg" viewBox="0 0 260 150" role="img" aria-label="Clear cut: temporal pattern of B08, B11, NDVI over three years"><line x1="30" x2="252" y1="116.0" y2="116.0" class="ts-grid"/><text x="25" y="119.0" text-anchor="end">0.0</text><line x1="30" x2="252" y1="63.0" y2="63.0" class="ts-grid"/><text x="25" y="66.0" text-anchor="end">0.5</text><line x1="30" x2="252" y1="10.0" y2="10.0" class="ts-grid"/><text x="25" y="13.0" text-anchor="end">1.0</text><text x="61.1" y="129" text-anchor="middle">Jan</text><text x="135.1" y="129" text-anchor="middle">Jan</text><text x="209.1" y="129" text-anchor="middle">Jan</text><g class="ts-lines"><path d="M30.0,82.1 C33.1,81.5 42.3,78.7 48.5,78.9 C54.7,79.1 60.8,82.1 67.0,83.1 C73.2,84.2 79.3,85.4 85.5,85.3 C91.7,85.1 97.8,82.8 104.0,82.1 C110.2,81.4 116.3,80.8 122.5,81.0 C128.7,81.2 134.8,82.6 141.0,83.1 C147.2,83.7 153.3,84.0 159.5,84.2 C165.7,84.4 171.8,84.0 178.0,84.2 C184.2,84.4 190.3,84.7 196.5,85.3 C202.7,85.8 208.8,86.7 215.0,87.4 C221.2,88.1 227.3,88.8 233.5,89.5 C239.7,90.2 248.9,91.3 252.0,91.6" stroke="#e8604c"/><path d="M30.0,96.9 C33.1,96.6 42.3,95.0 48.5,94.8 C54.7,94.6 60.8,95.3 67.0,95.9 C73.2,96.4 79.3,97.8 85.5,98.0 C91.7,98.2 97.8,97.5 104.0,96.9 C110.2,96.4 116.3,94.8 122.5,94.8 C128.7,94.8 134.8,96.4 141.0,96.9 C147.2,97.5 153.3,98.2 159.5,98.0 C165.7,97.8 171.8,97.1 178.0,95.9 C184.2,94.6 190.3,91.4 196.5,90.6 C202.7,89.7 208.8,90.7 215.0,90.6 C221.2,90.4 227.3,91.3 233.5,89.5 C239.7,87.7 248.9,81.5 252.0,80.0" stroke="#2f9e5b"/><path d="M30.0,36.5 C33.1,36.0 42.3,34.0 48.5,33.3 C54.7,32.6 60.8,33.0 67.0,32.3 C73.2,31.6 79.3,28.9 85.5,29.1 C91.7,29.3 97.8,31.9 104.0,33.3 C110.2,34.7 116.3,37.6 122.5,37.6 C128.7,37.6 134.8,34.4 141.0,33.3 C147.2,32.3 153.3,29.8 159.5,31.2 C165.7,32.6 171.8,38.3 178.0,41.8 C184.2,45.3 190.3,51.2 196.5,52.4 C202.7,53.6 208.8,48.9 215.0,49.2 C221.2,49.6 227.3,50.1 233.5,54.5 C239.7,58.9 248.9,72.2 252.0,75.7" stroke="#4582ec"/></g><line x1="34" x2="48" y1="143" y2="143" stroke="#e8604c" class="ts-leg"/><text x="52" y="146">B08</text><line x1="96" x2="110" y1="143" y2="143" stroke="#2f9e5b" class="ts-leg"/><text x="114" y="146">B11</text><line x1="158" x2="172" y1="143" y2="143" stroke="#4582ec" class="ts-leg"/><text x="176" y="146">NDVI</text></svg><figcaption>Temporal pattern · B08 B11 NDVI (illustrative)</figcaption></figure>
@@ -2214,7 +2215,7 @@
           <div>
             <div class="key-name"><span class="st-sw" style="background:#E3509F"></span>Old clear cut</div>
             <div class="key-ids">Corte Raso Antigo</div>
-            <p>Same appearance as the clear cut, but the clearing happened in a previous year.</p>
+            <p>Clearing from a previous Prodes year. Same appearance as the clear cut.</p>
           </div>
           <figure><a class="zoom" href="figures/sampling_key/old_clear_cut_img.webp" target="_blank"><img src="figures/sampling_key/old_clear_cut_img.webp" alt="Old clear cut: Sentinel-2 composite" loading="lazy"></a><figcaption>BDC 16-day mosaic · B11 B08 B04 · 28/07/2025</figcaption></figure>
           <figure class="ts"><svg class="ts-svg" viewBox="0 0 260 150" role="img" aria-label="Old clear cut: temporal pattern of B08, B11, NDVI over three years"><line x1="30" x2="252" y1="116.0" y2="116.0" class="ts-grid"/><text x="25" y="119.0" text-anchor="end">0.0</text><line x1="30" x2="252" y1="63.0" y2="63.0" class="ts-grid"/><text x="25" y="66.0" text-anchor="end">0.5</text><line x1="30" x2="252" y1="10.0" y2="10.0" class="ts-grid"/><text x="25" y="13.0" text-anchor="end">1.0</text><text x="61.1" y="129" text-anchor="middle">Jan</text><text x="135.1" y="129" text-anchor="middle">Jan</text><text x="209.1" y="129" text-anchor="middle">Jan</text><g class="ts-lines"><path d="M30.0,90.6 C33.1,89.5 42.3,85.8 48.5,84.2 C54.7,82.6 60.8,81.0 67.0,81.0 C73.2,81.0 79.3,83.0 85.5,84.2 C91.7,85.4 97.8,88.4 104.0,88.4 C110.2,88.4 116.3,85.8 122.5,84.2 C128.7,82.6 134.8,78.9 141.0,78.9 C147.2,78.9 153.3,82.8 159.5,84.2 C165.7,85.6 171.8,87.4 178.0,87.4 C184.2,87.4 190.3,85.3 196.5,84.2 C202.7,83.1 208.8,80.8 215.0,81.0 C221.2,81.2 227.3,83.8 233.5,85.3 C239.7,86.7 248.9,88.8 252.0,89.5" stroke="#e8604c"/><path d="M30.0,75.7 C33.1,77.1 42.3,81.9 48.5,84.2 C54.7,86.5 60.8,90.0 67.0,89.5 C73.2,89.0 79.3,83.1 85.5,81.0 C91.7,78.9 97.8,76.2 104.0,76.8 C110.2,77.3 116.3,81.9 122.5,84.2 C128.7,86.5 134.8,91.4 141.0,90.6 C147.2,89.7 153.3,81.7 159.5,78.9 C165.7,76.1 171.8,72.7 178.0,73.6 C184.2,74.5 190.3,81.5 196.5,84.2 C202.7,86.8 208.8,90.0 215.0,89.5 C221.2,89.0 227.3,83.7 233.5,81.0 C239.7,78.4 248.9,74.8 252.0,73.6" stroke="#2f9e5b"/><path d="M30.0,82.1 C33.1,78.9 42.3,68.8 48.5,63.0 C54.7,57.2 60.8,46.2 67.0,47.1 C73.2,48.0 79.3,63.4 85.5,68.3 C91.7,73.2 97.8,78.5 104.0,76.8 C110.2,75.0 116.3,63.5 122.5,57.7 C128.7,51.9 134.8,40.0 141.0,41.8 C147.2,43.6 153.3,61.2 159.5,68.3 C165.7,75.4 171.8,85.1 178.0,84.2 C184.2,83.3 190.3,69.4 196.5,63.0 C202.7,56.6 208.8,45.2 215.0,46.0 C221.2,46.9 227.3,62.3 233.5,68.3 C239.7,74.3 248.9,79.8 252.0,82.1" stroke="#4582ec"/></g><line x1="34" x2="48" y1="143" y2="143" stroke="#e8604c" class="ts-leg"/><text x="52" y="146">B08</text><line x1="96" x2="110" y1="143" y2="143" stroke="#2f9e5b" class="ts-leg"/><text x="114" y="146">B11</text><line x1="158" x2="172" y1="143" y2="143" stroke="#4582ec" class="ts-leg"/><text x="176" y="146">NDVI</text></svg><figcaption>Temporal pattern · B08 B11 NDVI (illustrative)</figcaption></figure>
@@ -2250,7 +2251,7 @@
           <div>
             <div class="key-name"><span class="st-sw" style="background:#EBEB1E"></span>Old clear cut with vegetation</div>
             <div class="key-ids">Corte Raso Antigo com Vegetação</div>
-            <p>Same appearance as the clear cut with vegetation, but the clearing happened in a previous year.</p>
+            <p>Clearing from a previous Prodes year. Same appearance as the clear cut with vegetation.</p>
           </div>
           <figure><a class="zoom" href="figures/sampling_key/old_clear_cut_herbaceous_img.webp" target="_blank"><img src="figures/sampling_key/old_clear_cut_herbaceous_img.webp" alt="Old clear cut with vegetation: Sentinel-2 composite" loading="lazy"></a><figcaption>BDC 16-day mosaic · B11 B08 B04 · 28/07/2025</figcaption></figure>
           <figure class="ts"><svg class="ts-svg" viewBox="0 0 260 150" role="img" aria-label="Old clear cut with vegetation: temporal pattern of B05, B07, EVI over three years"><line x1="30" x2="252" y1="116.0" y2="116.0" class="ts-grid"/><text x="25" y="119.0" text-anchor="end">0.0</text><line x1="30" x2="252" y1="63.0" y2="63.0" class="ts-grid"/><text x="25" y="66.0" text-anchor="end">0.4</text><line x1="30" x2="252" y1="10.0" y2="10.0" class="ts-grid"/><text x="25" y="13.0" text-anchor="end">0.8</text><text x="61.1" y="129" text-anchor="middle">Jan</text><text x="135.1" y="129" text-anchor="middle">Jan</text><text x="209.1" y="129" text-anchor="middle">Jan</text><g class="ts-lines"><path d="M30.0,92.2 C33.1,92.6 42.3,93.9 48.5,94.8 C54.7,95.7 60.8,96.6 67.0,97.4 C73.2,98.3 79.3,99.9 85.5,100.1 C91.7,100.3 97.8,99.9 104.0,98.8 C110.2,97.7 116.3,94.1 122.5,93.5 C128.7,92.8 134.8,93.7 141.0,94.8 C147.2,95.9 153.3,99.4 159.5,100.1 C165.7,100.8 171.8,99.9 178.0,98.8 C184.2,97.7 190.3,93.7 196.5,93.5 C202.7,93.3 208.8,96.3 215.0,97.4 C221.2,98.6 227.3,99.2 233.5,100.1 C239.7,101.0 248.9,102.3 252.0,102.8" stroke="#e8604c"/><path d="M30.0,82.9 C33.1,81.1 42.3,75.1 48.5,72.3 C54.7,69.4 60.8,65.9 67.0,65.7 C73.2,65.4 79.3,68.7 85.5,70.9 C91.7,73.2 97.8,78.9 104.0,78.9 C110.2,78.9 116.3,73.8 122.5,70.9 C128.7,68.1 134.8,61.5 141.0,61.7 C147.2,61.9 153.3,69.4 159.5,72.3 C165.7,75.1 171.8,79.6 178.0,78.9 C184.2,78.2 190.3,71.0 196.5,68.3 C202.7,65.7 208.8,63.4 215.0,63.0 C221.2,62.6 227.3,66.3 233.5,65.7 C239.7,65.0 248.9,60.1 252.0,59.0" stroke="#2f9e5b"/><path d="M30.0,80.2 C33.1,75.6 42.3,59.2 48.5,52.4 C54.7,45.6 60.8,38.5 67.0,39.2 C73.2,39.8 79.3,51.3 85.5,56.4 C91.7,61.5 97.8,71.8 104.0,69.6 C110.2,67.4 116.3,50.0 122.5,43.1 C128.7,36.3 134.8,25.7 141.0,28.6 C147.2,31.4 153.3,53.3 159.5,60.4 C165.7,67.4 171.8,72.7 178.0,70.9 C184.2,69.2 190.3,55.9 196.5,49.8 C202.7,43.6 208.8,36.1 215.0,33.9 C221.2,31.6 227.3,39.6 233.5,36.5 C239.7,33.4 248.9,18.8 252.0,15.3" stroke="#4582ec"/></g><line x1="34" x2="48" y1="143" y2="143" stroke="#e8604c" class="ts-leg"/><text x="52" y="146">B05</text><line x1="96" x2="110" y1="143" y2="143" stroke="#2f9e5b" class="ts-leg"/><text x="114" y="146">B07</text><line x1="158" x2="172" y1="143" y2="143" stroke="#4582ec" class="ts-leg"/><text x="176" y="146">EVI</text></svg><figcaption>Temporal pattern · B05 B07 EVI (illustrative)</figcaption></figure>
@@ -2262,9 +2263,10 @@
         <p>The script reads the most recent sample file of the eco region (<code>training-samples_&lt;eco&gt;_&lt;date&gt;.gpkg</code>)
           and builds a cube of the same tiles with the ten Sentinel-2 bands, NDVI, NBR, EVI and the CLOUD band. The cube covers
           two Prodes years (August to July) that end one year before the image date, so it holds 46 to 48 dates; the script stops if the
-          timeline does not match. Labels are translated with <code>class_config.txt</code>.</p>
-        <p><code>sits_get_data()</code> then draws 16 points inside each polygon and keeps them as separate series
-          (<code>pol_avg = FALSE</code>), so every sample adds the variability within its patch.</p>
+          timeline does not match. Labels are translated with <code>class_config.txt</code>. <code>sits_get_data()</code> then draws 16 points inside each polygon and keeps them as separate series
+          (<code>pol_avg = FALSE</code>), so every sample adds the variability within its patch. The series are saved to <code>data/rds/time_series/TS-*.rds</code>, together with a plot of the mean pattern of
+          each class for B11, EVI and NDVI, which helps to spot classes that overlap.</p>
+        
         <div class="code-block">
           <div class="code-header">
             <div class="code-dots"><div class="cd cd-r"></div><div class="cd cd-y"></div><div class="cd cd-g"></div></div>
@@ -2283,8 +2285,7 @@ samples &lt;- <span class="nf">sits_get_data</span>(
   multicores  = n_cores,
   progress    = <span class="kc">TRUE</span>)</pre>
         </div>
-        <p>The series are saved to <code>data/rds/time_series/TS-*.rds</code>, together with a plot of the mean pattern of
-          each class for B11, EVI and NDVI, which helps to spot classes that overlap.</p>
+        
         </section>
         </section>
 

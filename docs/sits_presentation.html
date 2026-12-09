@@ -2708,7 +2708,6 @@ patchwork::wrap_plots(patchwork::wrap_elements(full = p_top), p_chips, ncol = 1,
   <figcaption><span class="nb-fig-n">Figure 2.</span> Samples over the composite of 12 July 2025 (B11 / B08 / B04). Right: a clear cut of Prodes 2025 before and after the clearing, and the NDVI of the sample. Bottom: the sample on every date (white: clouds).</figcaption>
 </figure>
 <h3 id="temporal_patterns">3.2 Temporal patterns</h3>
-<p>Typical NDVI/EVI curve per class.</p>
 <div class="nb-code">
   <button type="button" class="nb-code-head" aria-expanded="true">
     <span class="nb-code-chev" aria-hidden="true"></span>
@@ -2765,7 +2764,6 @@ ggplot2::update_geom_defaults(&quot;line&quot;, list(linewidth = 0.5))</code></p
 <section id="classification_model" class="nb-chapter">
   <h2><span class="sec-num">4</span>Classification model</h2>
 <h3 id="random_forest">4.1 Random Forest</h3>
-<p>Most important features (band × date) of the model.</p>
 <div class="nb-code">
   <button type="button" class="nb-code-head" aria-expanded="true">
     <span class="nb-code-chev" aria-hidden="true"></span>
@@ -2797,7 +2795,6 @@ suppressWarnings(print(p_rf))</code></pre>
 <section id="classification_results" class="nb-chapter">
   <h2><span class="sec-num">5</span>Classification results</h2>
 <h3 id="classification_map">5.1 Final classification map</h3>
-<p>Classification of the tile, in the same frame as the samples map, and one clear cut of Prodes 2024: images before and after, the classification, and the vector used as the draft for the interpreter's editing (Prodes mask in black, patches smaller than 6.25 ha removed).</p>
 <div class="nb-code">
   <button type="button" class="nb-code-head" aria-expanded="true">
     <span class="nb-code-chev" aria-hidden="true"></span>
@@ -2949,7 +2946,7 @@ patchwork::wrap_plots(p_cls, p_steps, nrow = 1, widths = c(1, 1.05)) &amp;
     <img src="figures/sits_presentation/classification.webp" width="3600" height="1800" alt="Classification of tile 012014 and one clear cut of Prodes 2024: images before and after, the classification and the vector used as the editing draft (Prodes mask in black)." loading="lazy" decoding="async">
     <span class="nb-fig-zoom" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></span>
   </button>
-  <figcaption><span class="nb-fig-n">Figure 5.</span> Classification of tile <code>012014</code> and one clear cut of Prodes 2024: images before and after, the classification and the vector used as the editing draft (Prodes mask in black).</figcaption>
+  <figcaption><span class="nb-fig-n">Figure 5.</span> Classification of tile <code>012014</code> and one clear cut of Prodes 2024: images before and after, the classification and the vector used as the editing draft (Prodes mask in black; patches smaller than 6.25 ha removed).</figcaption>
 </figure>
 </section>
 

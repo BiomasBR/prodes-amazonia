@@ -2080,12 +2080,12 @@
         <p>The model is a TempCNN, a neural network that slides one-dimensional convolutions along the time axis of each series
            <sup><a href="#ref1" id="cite1">[1]</a></sup>. The convolutions learn short temporal shapes, such as the sudden drop of NDVI after a clear cut, and do not
           depend on the exact date on which they happen. The script finds the most recent time series of the eco region in
-          <code>data/rds/time_series/</code> and checks that its number of dates (46, 47 or 48) matches the control sheet.</p>
+          <code>data/rds/time_series/</code> and checks that its number of dates (46, 47 or 48) matches the control sheet. The same parameters are used for the cross-validation and for the final model, and they are saved next to it in a
+          text file.</p>
 
         <section class="subsection">
         <h2 id="architecture"><span class="sec-num">4.1</span>Architecture and parameters</h2>
-        <p>The same parameters are used for the cross-validation and for the final model, and they are saved next to it in a
-          text file.</p>
+        
         <table class="lib-table st-plain st-params">
         <thead><tr><th>Parameter</th><th>Value</th><th>Role</th></tr></thead>
         <tbody>
