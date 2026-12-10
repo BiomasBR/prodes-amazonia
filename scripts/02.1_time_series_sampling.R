@@ -9,23 +9,22 @@ library(dplyr)
 library(ggplot2)
 
 # Define the parameters: These are user-defined variables
-tiles           <- c('015006')    # tiles that will be classified (the sheet gives the eco and the image year)
-n_dates         <- 47             # number of 16-day dates: 46 (ends on 07-12), 47 (07-28) or 48 (08-13)
-n_cores         <- 28
+tiles           <- c('012014', '012015', '013014', '013015')
+n_dates         <- 47             # 46 (07-12), 47 (07-28) or 48 (08-13)
+sampling_date   <- '2026-02-24'   # date of the sampling file (YYYY-MM-DD)
+n_cores         <- 28                            
 
-sheet_id        <- "1Wj9-NSBR-bzhro38a2YhqufL1agvfcpHy8DeFACHt-4"   # Google sheet (tabs SITS and PDI)
+sheet_id        <- "1qBLMgn-zZTKQLy-9wUXMn7gtJEX4WRtfACHiNZdEG58"
 
 sits_parallel(workers = n_cores)
 
-# Function to read the eco (tab SITS) and the main image date (tab PDI) of the tiles from the Google sheet (read only)::IMPORTANT
-# The date comes from the main image ID in PDI; if the SITS tab has another date, it only warns
-# Stops listing every problem: tile missing or repeated, unknown eco, no image in PDI, different ecos or years
-# Warns (without stopping) if the image date of a tile needs another number of dates
+tiles_train <- paste0(length(tiles), "-tiles")
+
+# Function to read the image date and the eco of each tile from the Google sheet::IMPORTANT
 read_tile_eco <- function(tiles, n_dates, sheet_id) {
   
   eco_codes <- c(roraima = "eco-1-rr", acre = "eco-2-ac", mato_grosso = "eco-3-mt", para = "eco-4-pa")
   
-  # Read one tab as text (the header row is found by the column names)
   read_tab <- function(tab, cols) {
     norm <- function(x) {
       x <- iconv(as.character(x), from = "UTF-8", to = "ASCII//TRANSLIT")
@@ -90,11 +89,10 @@ read_tile_eco <- function(tiles, n_dates, sheet_id) {
   list(eco = unname(ecos[1]), year = unname(years[1]))
 }
 
-# Identifier (eco and number of dates) and training period: n_dates sets the end date
 if (!n_dates %in% 46:48) stop("n_dates must be 46, 47 or 48, not ", n_dates)
 tile_eco        <- read_tile_eco(tiles, n_dates, sheet_id)
 eco             <- tile_eco$eco
-end_year        <- tile_eco$year - 1   # the training period ends one year before the image
+end_year        <- tile_eco$year - 1
 var             <- paste0(eco, "-", n_dates, "d")
 end_date        <- format(as.Date(paste0(end_year, "-01-01")) + 16 * (n_dates - 34))
 start_date      <- paste0(end_year - 2, "-08-01")
@@ -155,17 +153,6 @@ ts_path       <- "data/rds/time_series/"
 plots_dir     <- "data/plots/time_series"
 config_dir    <- ".."
 
-# Most recent samples file of the eco; the tiles of the training cube come from it
-samples_file  <- list.files(sample_path, pattern = paste0("^training-samples_", eco, "(-\\d+d)?_\\d{4}-\\d{2}-\\d{2}\\.gpkg$"))
-if (length(samples_file) == 0) stop("No training samples of ", eco, " found in ", sample_path)
-samples_file  <- samples_file[order(sub(".*_(\\d{4}-\\d{2}-\\d{2})\\.gpkg$", "\\1", samples_file), decreasing = TRUE)][1]
-samples_train <- sf::st_read(file.path(sample_path, samples_file), quiet = TRUE)
-message("Samples: ", samples_file)
-tiles         <- sort(unique(samples_train$tile))
-tiles_train   <- paste0(length(tiles), "-tiles")
-message(length(tiles), " tiles in the samples file: ", paste(tiles, collapse = ", "))
-dir.create(ts_path, showWarnings = FALSE, recursive = TRUE)
-
 # ============================================================
 # 1. Define and Load Data Cubes
 # ============================================================
@@ -181,13 +168,6 @@ cube <- sits_cube(
   end_date    = end_date,
   progress    = TRUE)
 
-# Step 1.1.1 -- Check the number of dates
-timeline <- sits_timeline(cube)
-if (length(timeline) != n_dates || format(max(timeline)) != end_date) {
-  stop(sprintf("The cube has %d dates (until %s), but %d dates until %s were expected.",
-               length(timeline), max(timeline), n_dates, end_date))
-}
-
 # Step 1.2 -- Calculate the number of years in the training cube
 no.years <- paste0(floor(lubridate::year(end_date) - lubridate::year(start_date)), "y")
 
@@ -195,11 +175,15 @@ no.years <- paste0(floor(lubridate::year(end_date) - lubridate::year(start_date)
 # 2. Load and Explore Training Sample Data
 # ============================================================
 
-# Step 2.1 -- Load class translation from external config file
+# Step 2.1 -- Read training samples (rewrite the name of your samples file)
+samples_name    <- paste("training-samples", var, sampling_date, sep = "_")
+samples_train   <- sf::st_read(file.path(sample_path, paste0(samples_name, ".gpkg")))
+
+# Step 2.2 -- Load class translation from external config file
 config     <- read_class_config(file.path(config_dir, "class_config.txt"))
 class_translation <- config$class_translation
 
-# Step 2.1.1 -- Apply translation: keep the original label if no translation is found
+# Step 2.2.1 -- Apply translation: keep the original label if no translation is found
 samples_train$label <- ifelse(
   samples_train$label %in% names(class_translation),
   class_translation[samples_train$label],
@@ -227,9 +211,9 @@ samples <- sits_get_data(
   progress    = TRUE)
 sits_get_data_end <- Sys.time()
 sits_get_data_time <- as.numeric(sits_get_data_end - sits_get_data_start, units = "secs")
-message(sprintf("SITS get data process duration (HH:MM): %02d:%02d",
+sprintf("SITS get data process duration (HH:MM): %02d:%02d",
         as.integer(sits_get_data_time / 3600),
-        as.integer((sits_get_data_time %% 3600) / 60)))
+        as.integer((sits_get_data_time %% 3600) / 60))
 print("Time series extracted successfully!")
 
 # Step 3.3 -- Save the samples Time Series to a R file
@@ -285,7 +269,7 @@ save_sits_patterns_plot <- function(samples,
     vlines <- vlines[vlines >= as.Date(start_date) & vlines <= as.Date(end_date)]
     
     g <- g + ggplot2::geom_vline(
-      xintercept = vlines,
+      xintercept = as.numeric(vlines),
       linetype   = "dashed",
       color      = "gray40",
       linewidth  = vline_width
@@ -352,10 +336,10 @@ save_sits_patterns_plot <- function(samples,
 # Step 4.2 -- Run function to visualize and save the plot of the time-spectral patterns of all features
 save_sits_patterns_plot(
   samples          = samples,
-  start_date       = min(timeline),
-  end_date         = max(timeline),
+  start_date       = unique(samples$start_date),
+  end_date         = unique(samples$end_date),
   plots_dir        = plots_dir,
-  tiles            = tiles_train,
+  tiles            = tiles,
   var              = var,
   bands            = c('B11','EVI','NDVI'), # NULL to plot and save all bands patterns
   #labels          = c('DESMAT_ARVORE_REMANESCE'), # NULL to plot and save all classes patterns

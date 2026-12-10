@@ -1,5 +1,5 @@
 # ============================================================
-# Simple Non-Iterative Clustering (SNIC) Algorithm
+# Linear Spectral Mixture Model (LSMM) + Simple Non-Iterative Clustering (SNIC) Algorithm
 # ============================================================
 
 # Load required libraries
@@ -9,18 +9,16 @@ library(sf, lib.loc = "/opt/r/R/x86_64-pc-linux-gnu-library/4.4")
 
 # Define the parameters: These are user-defined variables
 tiles           <- c('004010','026004')
-n_cores         <- 28     # adapt to your computer CPU core availability
-memsize         <- 180    # adapt to your computer memory availability
+n_cores         <- 28    # adapt to your computer CPU core availability
+memsize         <- 180   # adapt to your computer memory availability
 
-sheet_id        <- "1Wj9-NSBR-bzhro38a2YhqufL1agvfcpHy8DeFACHt-4"   # Google sheet (tabs SITS and PDI)
+sheet_id        <- "1qBLMgn-zZTKQLy-9wUXMn7gtJEX4WRtfACHiNZdEG58"
 
-# Function to read the main image date and the eco of the tiles from the Google sheet::IMPORTANT
-# Stops listing every problem: tile missing or repeated, no date, tabs that disagree, unknown eco
+# Function to read the image date and the eco of each tile from the Google sheet::IMPORTANT
 read_tile_sheet <- function(tiles, sheet_id) {
   
   eco_codes <- c(roraima = "eco-1-rr", acre = "eco-2-ac", mato_grosso = "eco-3-mt", para = "eco-4-pa")
   
-  # Read one tab as text (the header row is found by the column names)
   read_tab <- function(tab, cols) {
     norm <- function(x) {
       x <- iconv(as.character(x), from = "UTF-8", to = "ASCII//TRANSLIT")
@@ -52,7 +50,6 @@ read_tile_sheet <- function(tiles, sheet_id) {
   for (t in unique(tiles)) {
     s  <- sits_tab[which(sits_tab$tile == t), ]
     id <- pdi_tab$id[which(pdi_tab$tile == t)]
-    # Empty date in SITS: date of the image ID in PDI
     if (nrow(s) == 1 && length(id) == 1 && is.na(s$date) && !is.na(id)) {
       s$date <- sub(paste0("^.*_", t, "_(\\d{4})(\\d{2})(\\d{2})_.*$"), "\\1-\\2-\\3", id)
     }
@@ -65,7 +62,6 @@ read_tile_sheet <- function(tiles, sheet_id) {
     } else if (is.na(s$eco) || !s$eco %in% names(eco_codes)) {
       problems <- c(problems, sprintf("%s: unknown eco '%s'", t, s$eco))
     } else {
-      # Number of 16-day dates of the 2-year cube that ends on the image date (46, 47, 48...)
       doy     <- as.integer(format(as.Date(s$date), "%j")) - 1L
       n_dates <- 34L + doy %/% 16L
       if (doy %% 16 != 0) problems <- c(problems, sprintf("%s: %s is not a BDC 16-day date", t, s$date))
@@ -80,7 +76,6 @@ read_tile_sheet <- function(tiles, sheet_id) {
   info
 }
 
-# Image date of each tile (the segments always end on the date of the main image)
 tile_info       <- read_tile_sheet(tiles, sheet_id)
 
 sits_parallel(workers = n_cores)
@@ -103,12 +98,9 @@ tiles_id_col    <- "tile"   # column with the tile identifier in the gpkg
 # Store processing date
 date_process    <- format(Sys.Date(), "%Y-%m-%d")
 
-# Spectral bands of the mixture model cube (without CLOUD)
-bands_mm        <- c('B02', 'B03', 'B04', 'B05', 'B06', 'B07',
-                     'B08', 'B8A', 'B11', 'B12')
-
-# Spectral bands of the segmentation cube (with CLOUD)
-bands_seg       <- c(bands_mm, 'CLOUD')
+# Spectral bands
+bands           <- c('B02', 'B03', 'B04', 'B05', 'B06', 'B07',
+                     'B08', 'B8A', 'B11', 'B12','CLOUD')
 
 # Endmember values (class names cannot contain numbers)
 endmembers <- tibble::tribble(
@@ -147,20 +139,11 @@ if (length(missing_tiles) > 0) {
   warning(sprintf("Tiles not found in the BDC grid: %s", paste(missing_tiles, collapse = ", ")))
 }
 
-# Step 1.2 -- Start date: the 16-day date before the image date
-get_start_date <- function(tile, end_date) {
-  probe    <- sits_cube(source = "BDC", collection = "SENTINEL-2-16D", bands = "B02", tiles = tile,
-                        start_date = as.Date(end_date) - 40, end_date = end_date, progress = FALSE)
-  timeline <- sits_timeline(probe)
-  if (max(timeline) != as.Date(end_date)) stop("no image on ", end_date, " in the BDC")
-  format(timeline[length(timeline) - 1])
-}
-
-# Step 1.3 -- Retrieve the most recent segmentation file for a tile and image date
-get_latest_segment_file <- function(segments_path, tile_number, end_date) {
+# Step 1.2 -- Retrieve the most recent segmentation file for a tile
+get_latest_segment_file <- function(segments_path, tile_number) {
   seg_files <- list.files(
     segments_path,
-    pattern    = paste0("_", tile_number, "_\\d{4}-\\d{2}-\\d{2}_", end_date, "_segments_.*\\.gpkg$"),
+    pattern    = paste0("_", tile_number, "_.*\\.gpkg$"),
     full.names = TRUE,
     recursive  = FALSE
   )
@@ -170,7 +153,7 @@ get_latest_segment_file <- function(segments_path, tile_number, end_date) {
   seg_files[order(file.mtime(seg_files), decreasing = TRUE)][1]
 }
 
-# Step 1.4 -- Find the tile of the BDC layer where the segments BBOX is located
+# Step 1.3 -- Find the tile of the BDC layer where the segments BBOX is located
 #             and compare it with the expected tile
 check_bbox_location <- function(seg_file, tile_number, tolerance) {
   segments <- sf::st_read(seg_file, quiet = TRUE)
@@ -208,6 +191,15 @@ check_bbox_location <- function(seg_file, tile_number, tolerance) {
   }
 }
 
+# Step 1.4 -- Start date: the previous 16-day date
+get_start_date <- function(tile, end_date) {
+  probe    <- sits_cube(source = "BDC", collection = "SENTINEL-2-16D", bands = "B02", tiles = tile,
+                        start_date = as.Date(end_date) - 40, end_date = end_date, progress = FALSE)
+  timeline <- sits_timeline(probe)
+  if (max(timeline) != as.Date(end_date)) stop("no image on ", end_date, " in the BDC")
+  format(timeline[length(timeline) - 1])
+}
+
 # ============================================================
 # 2. Loop: LSMM + segmentation + BBOX check for each tile
 # ============================================================
@@ -231,11 +223,11 @@ for (tile in tiles) {
     # 2.1 Load Data Cube and Create Fraction Images (LSMM)
     # ------------------------------------------------------------
     
-    # Step 2.1.1 -- Create the cube of the mixture model (without CLOUD)
-    cube_mm <- sits_cube(
+    # Step 2.1.1 -- Create a cube from a collection
+    cube <- sits_cube(
       source     = "BDC",
       collection = "SENTINEL-2-16D",
-      bands      = bands_mm,
+      bands      = bands,
       tiles      = tile,
       start_date = start_date,
       end_date   = end_date,
@@ -245,7 +237,7 @@ for (tile in tiles) {
     # Step 2.1.2 -- Generate the mixture model cube and calculate the process duration
     sits_mixture_model_start <- Sys.time()
     sits_mixture_model(
-      data       = cube_mm,
+      data       = cube,
       endmembers = endmembers,
       multicores = n_cores,
       memsize    = memsize,
@@ -257,18 +249,7 @@ for (tile in tiles) {
                 as.integer((sits_mixture_model_time %% 3600) / 60)))
     cat("Linear Spectral Mixture Model created successfully.\n")
     
-    # Step 2.1.3 -- Create the cube of the segmentation (with CLOUD)
-    cube <- sits_cube(
-      source     = "BDC",
-      collection = "SENTINEL-2-16D",
-      bands      = bands_seg,
-      tiles      = tile,
-      start_date = start_date,
-      end_date   = end_date,
-      progress   = TRUE
-    )
-    
-    # Step 2.1.4 -- Retrieve the Mixture Model Cube and merge it with the spectral cube
+    # Step 2.1.3 -- Retrieve the Mixture Model Cube and merge it with the spectral cube
     mm_cube <- sits_cube(
       source     = "BDC",
       collection = "SENTINEL-2-16D",
@@ -285,11 +266,6 @@ for (tile in tiles) {
     # 2.2 Image Segmentation
     # ------------------------------------------------------------
     
-    # Own folder of the tile and date: SITS reuses temporary blocks without checking the tile,
-    # so blocks of another tile (interrupted or simultaneous run) must never be in the same folder
-    tile_path <- file.path(segments_path, paste0("tmp_", tile, "_", end_date))
-    dir.create(tile_path, recursive = TRUE, showWarnings = FALSE)
-    
     sits_segment(
       cube      = mm_cube_fraction,
       seg_fn    = sits_snic(
@@ -300,14 +276,12 @@ for (tile in tiles) {
       ),
       memsize    = memsize,
       multicores = n_cores,
-      output_dir = tile_path,
+      output_dir = segments_path,
       version    = version
     )
     
-    # Check the location before moving the file to the segments folder
-    seg_file  <- get_latest_segment_file(tile_path, tile, end_date)
-    if (is.null(seg_file)) stop("no segment file ending on ", end_date, " found")
-    
+    seg_file <- get_latest_segment_file(segments_path, tile)
+    if (is.null(seg_file)) stop("no segment file found")
     cat(sprintf("Generated file: %s\n", basename(seg_file)))
     
     # ------------------------------------------------------------
@@ -317,12 +291,7 @@ for (tile in tiles) {
     pixel_res <- suppressWarnings(max(cube$file_info[[1]]$xres, na.rm = TRUE))
     if (!is.finite(pixel_res)) pixel_res <- 10
     
-    result <- check_bbox_location(seg_file, tile, bbox_tol_px * pixel_res)
-    if (result$status == "ok") {
-      if (!file.rename(seg_file, file.path(segments_path, basename(seg_file)))) stop("could not move ", seg_file)
-      unlink(tile_path, recursive = TRUE)
-    }
-    result
+    check_bbox_location(seg_file, tile, bbox_tol_px * pixel_res)
     
   }, error = function(e) {
     list(status = "error", message = conditionMessage(e))

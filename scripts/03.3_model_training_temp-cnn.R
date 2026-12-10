@@ -10,19 +10,17 @@ library(luz)
 library(stringr)
 
 # Define the parameters: These are user-defined variables
-tiles             <- c('015006')    # tiles that will be classified
-model_tag         <- "vsits2"       # end of the model name (the same of 04, 05.1...)
+tiles             <- c('015006')
+model_tag         <- "vsits2"
 run_kfold         <- TRUE
 
-sheet_id          <- "1Wj9-NSBR-bzhro38a2YhqufL1agvfcpHy8DeFACHt-4"   # Google sheet (tabs SITS and PDI)
+sheet_id          <- "1qBLMgn-zZTKQLy-9wUXMn7gtJEX4WRtfACHiNZdEG58"
 
-# Function to read the main image date and the eco of the tiles from the Google sheet::IMPORTANT
-# Stops listing every problem: tile missing or repeated, no date, tabs that disagree, unknown eco
+# Function to read the image date and the eco of each tile from the Google sheet::IMPORTANT
 read_tile_sheet <- function(tiles, sheet_id) {
   
   eco_codes <- c(roraima = "eco-1-rr", acre = "eco-2-ac", mato_grosso = "eco-3-mt", para = "eco-4-pa")
   
-  # Read one tab as text (the header row is found by the column names)
   read_tab <- function(tab, cols) {
     norm <- function(x) {
       x <- iconv(as.character(x), from = "UTF-8", to = "ASCII//TRANSLIT")
@@ -54,7 +52,6 @@ read_tile_sheet <- function(tiles, sheet_id) {
   for (t in unique(tiles)) {
     s  <- sits_tab[which(sits_tab$tile == t), ]
     id <- pdi_tab$id[which(pdi_tab$tile == t)]
-    # Empty date in SITS: date of the image ID in PDI
     if (nrow(s) == 1 && length(id) == 1 && is.na(s$date) && !is.na(id)) {
       s$date <- sub(paste0("^.*_", t, "_(\\d{4})(\\d{2})(\\d{2})_.*$"), "\\1-\\2-\\3", id)
     }
@@ -67,7 +64,6 @@ read_tile_sheet <- function(tiles, sheet_id) {
     } else if (is.na(s$eco) || !s$eco %in% names(eco_codes)) {
       problems <- c(problems, sprintf("%s: unknown eco '%s'", t, s$eco))
     } else {
-      # Number of 16-day dates of the 2-year cube that ends on the image date (46, 47, 48...)
       doy     <- as.integer(format(as.Date(s$date), "%j")) - 1L
       n_dates <- 34L + doy %/% 16L
       if (doy %% 16 != 0) problems <- c(problems, sprintf("%s: %s is not a BDC 16-day date", t, s$date))
@@ -84,12 +80,10 @@ read_tile_sheet <- function(tiles, sheet_id) {
 
 tile_info <- read_tile_sheet(tiles, sheet_id)
 
-# The tiles must have the same eco and number of dates (same training set)
 if (length(unique(tile_info$var)) > 1) {
   stop("The tiles belong to more than one training set: ", paste(unique(tile_info$var), collapse = ", "))
 }
 
-# Time series of the tiles: the most recent one of the eco and number of dates
 find_time_series <- function(var, ts_path) {
   files <- list.files(ts_path, pattern = paste0("^TS-\\d+-tiles_.*_", var, "_\\d{4}-.*\\.rds$"))
   if (length(files) == 0) stop("No time series of ", var, " found in ", ts_path, call. = FALSE)
@@ -98,7 +92,7 @@ find_time_series <- function(var, ts_path) {
 time_series_name <- find_time_series(tile_info$var[1], "data/rds/time_series")
 message("Time series: ", time_series_name)
 
-# Extract the number of tiles and the dates of the string separated by "_"
+# Extract the dates and the number of tiles of the string separated by "_"
 start_date <- stringr::str_split_i(time_series_name, "_", 3)
 end_date   <- stringr::str_split_i(time_series_name, "_", 4)
 
@@ -170,43 +164,9 @@ sits_parallel(workers = n_cores)
 dir.create(plots_dir, showWarnings = FALSE, recursive = TRUE)
 
 # Identifier to distinguish this model run from previous versions
-var <- paste(stringr::str_split_i(time_series_name, "_", 5), model_tag, sep = "-")   # e.g. "eco-3-mt-47d-vsits2"
-var <- paste(stringr::str_split_i(time_series_name, "_", 6), var, sep = "_")          # date of the samples + var
+var <- paste(stringr::str_split_i(time_series_name, "_", 5), model_tag, sep = "-")
+var <- paste(stringr::str_split_i(time_series_name, "_", 6), var, sep = "_")
 
-# TempCNN parameters (used in the k-fold, in the training and in the .txt file)
-tcnn_params <- list(
-  
-  # Convolutional layers configuration
-  cnn_layers = c(64, 64, 64),              # number of filters per layer
-  cnn_kernels = c(3, 3, 3),                # kernel size for each convolution
-  cnn_dropout_rates = c(0.2, 0.2, 0.2),    # dropout rate to reduce overfitting
-  
-  # Fully connected (dense) layer configuration
-  dense_layer_nodes = 256,                 # number of neurons in dense layer
-  dense_layer_dropout_rate = 0.5,          # dropout for dense layer
-  
-  # Training configuration
-  epochs = 150,                            # number of training epochs
-  batch_size = 128,                        # batch size for training
-  validation_split = 0.2,                  # proportion of data used for validation
-  
-  # Optimizer configuration (AdamW)
-  optimizer = torch::optim_adamw,
-  opt_hparams = list(
-    lr = 5e-04,                            # learning rate
-    eps = 1e-08,                           # numerical stability term
-    weight_decay = 1e-06                   # L2 regularization
-  ),
-  
-  # Learning rate scheduling
-  lr_decay_epochs = 1,                     # frequency of decay (in epochs)
-  lr_decay_rate = 0.95,                    # decay factor
-  
-  # Early stopping configuration
-  patience = 20,                           # epochs to wait without improvement
-  min_delta = 0.01,                        # minimum improvement threshold
-  verbose = FALSE                          # disable training logs
-)
 
 # ============================================================
 # 1. Cross-validation of training data
@@ -215,7 +175,7 @@ tcnn_params <- list(
 # Step 1.1 -- Reading training samples
 train_samples <- readRDS(time_series_path)
 
-# Step 1.1.1 -- Check the number of dates of the file (46, 47 or 48) against the sheet
+# Step 1.1.1 -- Check the number of dates against the sheet
 n_dates_file <- length(sits_timeline(train_samples))
 message("Number of dates in the time series: ", n_dates_file)
 if (n_dates_file != tile_info$n_dates[1]) {
@@ -234,7 +194,39 @@ if (run_kfold) {
   kfold_validate <- sits_kfold_validate(
     samples = train_samples,
     folds = 5, # how many times to split the data (default = 5)
-    ml_method = do.call(sits_tempcnn, tcnn_params),
+    ml_method = sits_tempcnn(
+      
+      # Convolutional layers configuration
+      cnn_layers = c(64, 64, 64),              # number of filters per layer
+      cnn_kernels = c(3, 3, 3),                # kernel size for each convolution
+      cnn_dropout_rates = c(0.2, 0.2, 0.2),    # dropout rate to reduce overfitting
+      
+      # Fully connected (dense) layer configuration
+      dense_layer_nodes = 256,                 # number of neurons in dense layer
+      dense_layer_dropout_rate = 0.5,          # dropout for dense layer
+      
+      # Training configuration
+      epochs = 150,                            # number of training epochs
+      batch_size = 128,                        # batch size for training
+      validation_split = 0.2,                  # proportion of data used for validation
+      
+      # Optimizer configuration (AdamW)
+      optimizer = torch::optim_adamw,
+      opt_hparams = list(
+        lr = 5e-04,                            # learning rate
+        eps = 1e-08,                           # numerical stability term
+        weight_decay = 1e-06                   # L2 regularization
+      ),
+      
+      # Learning rate scheduling
+      lr_decay_epochs = 1,                     # frequency of decay (in epochs)
+      lr_decay_rate = 0.95,                    # decay factor
+      
+      # Early stopping configuration
+      patience = 20,                           # epochs to wait without improvement
+      min_delta = 0.01,                        # minimum improvement threshold
+      verbose = FALSE                          # disable training logs
+    ),
     multicores = n_cores,
     progress = TRUE) # adapt to your computer CPU core availability
   sits_kfold_validate_end <- Sys.time()
@@ -269,7 +261,39 @@ set.seed(88)
 # Step 2.2 -- Train TempCNN model using training samples
 tempcnn_model <- sits_train(
   samples = train_samples,
-  ml_method = do.call(sits_tempcnn, tcnn_params)
+  ml_method = sits_tempcnn(
+    
+    # Convolutional layers configuration
+    cnn_layers = c(64, 64, 64),              # number of filters per layer
+    cnn_kernels = c(3, 3, 3),                # kernel size for each convolution
+    cnn_dropout_rates = c(0.2, 0.2, 0.2),    # dropout rate to reduce overfitting
+    
+    # Fully connected (dense) layer configuration
+    dense_layer_nodes = 256,                 # number of neurons in dense layer
+    dense_layer_dropout_rate = 0.5,          # dropout for dense layer
+    
+    # Training configuration
+    epochs = 150,                            # number of training epochs
+    batch_size = 128,                        # batch size for training
+    validation_split = 0.2,                  # proportion of data used for validation
+    
+    # Optimizer configuration (AdamW)
+    optimizer = torch::optim_adamw,
+    opt_hparams = list(
+      lr = 5e-04,                            # learning rate
+      eps = 1e-08,                           # numerical stability term
+      weight_decay = 1e-06                   # L2 regularization
+    ),
+    
+    # Learning rate scheduling
+    lr_decay_epochs = 1,                     # frequency of decay (in epochs)
+    lr_decay_rate = 0.95,                    # decay factor
+    
+    # Early stopping configuration
+    patience = 20,                           # epochs to wait without improvement
+    min_delta = 0.01,                        # minimum improvement threshold
+    verbose = FALSE                          # disable training logs
+  )
 )
 
 # Step 2.2.1 -- Plot model diagnostics (e.g., training history or feature relevance)
@@ -328,33 +352,33 @@ params_lines <- c(
   paste0("end_date                : ", end_date),
   "",
   "# --- CNN architecture ---",
-  paste0("cnn_layers              : ", paste(tcnn_params$cnn_layers, collapse = ", ")),
-  paste0("cnn_kernels             : ", paste(tcnn_params$cnn_kernels, collapse = ", ")),
-  paste0("cnn_dropout_rates       : ", paste(tcnn_params$cnn_dropout_rates, collapse = ", ")),
+  paste0("cnn_layers              : ", paste(c(64, 64, 64), collapse = ", ")),
+  paste0("cnn_kernels             : ", paste(c(3, 3, 3), collapse = ", ")),
+  paste0("cnn_dropout_rates       : ", paste(c(0.2, 0.2, 0.2), collapse = ", ")),
   "",
   "# --- Dense layer ---",
-  paste0("dense_layer_nodes       : ", tcnn_params$dense_layer_nodes),
-  paste0("dense_dropout_rate      : ", tcnn_params$dense_layer_dropout_rate),
+  paste0("dense_layer_nodes       : ", 256),
+  paste0("dense_dropout_rate      : ", 0.5),
   "",
   "# --- Training configuration ---",
-  paste0("epochs                  : ", tcnn_params$epochs),
-  paste0("batch_size              : ", tcnn_params$batch_size),
-  paste0("validation_split        : ", tcnn_params$validation_split),
+  paste0("epochs                  : ", 150),
+  paste0("batch_size              : ", 1024),
+  paste0("validation_split        : ", 0.2),
   paste0("random_seed             : ", 88),
   "",
   "# --- Optimizer (AdamW) ---",
   paste0("optimizer               : AdamW"),
-  paste0("learning_rate           : ", tcnn_params$opt_hparams$lr),
-  paste0("eps                     : ", tcnn_params$opt_hparams$eps),
-  paste0("weight_decay            : ", tcnn_params$opt_hparams$weight_decay),
+  paste0("learning_rate           : ", 5e-04),
+  paste0("eps                     : ", 1e-08),
+  paste0("weight_decay            : ", 1e-06),
   "",
   "# --- Learning rate decay ---",
-  paste0("lr_decay_epochs         : ", tcnn_params$lr_decay_epochs),
-  paste0("lr_decay_rate           : ", tcnn_params$lr_decay_rate),
+  paste0("lr_decay_epochs         : ", 1),
+  paste0("lr_decay_rate           : ", 0.95),
   "",
   "# --- Early stopping ---",
-  paste0("patience                : ", tcnn_params$patience),
-  paste0("min_delta               : ", tcnn_params$min_delta),
+  paste0("patience                : ", 20),
+  paste0("min_delta               : ", 0.01),
   "",
   "# --- Execution info ---",
   paste0("training_datetime       : ", Sys.time())

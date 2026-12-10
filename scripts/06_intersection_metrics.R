@@ -10,11 +10,27 @@ library(dplyr)
 
 ref_path <- "data/raw/auxiliary/prodes_2026_piori.gpkg"
 
-tiles <- c("015006")
-
-# Folder of the classifications and of the comparison table
-class_path <- "data/class"
-plots_path <- "data/plots/accuracy"
+tiles <- c("012014", "007016", "022009", "015013")
+versions_list <- list("012014" = c("tcnn-2y-eco-1-rr-48d-vsits2-mean",
+                                   "tcnn-2y-eco-2-ac-48d-vsits2-mean",
+                                   "tcnn-2y-eco-4-pa-48d-vsits2-mean",
+                                   "tcnn-2y-eco-3-mt-48d-vsits2-mean"),
+                      
+                      "007016" = c("tcnn-2y-eco-1-rr-48d-vsits2-mean",
+                                   "tcnn-2y-eco-3-mt-48d-vsits2-mean",
+                                   "tcnn-2y-eco-2-ac-48d-vsits2-mean",                               
+                                   "tcnn-2y-eco-4-pa-48d-vsits2-mean"),
+                      
+                      "022009" = c("tcnn-2y-eco-1-rr-46d-vsits2-mean",
+                                   "tcnn-2y-eco-2-ac-46d-vsits2-mean",
+                                   "tcnn-2y-eco-3-mt-46d-vsits2-mean",
+                                   "tcnn-2y-eco-4-pa-46d-vsits2-mean"),
+                      
+                      "015003" = c("tcnn-2y-eco-1-rr-46d-vsits2-mean",
+                                   "tcnn-2y-eco-2-ac-46d-vsits2-mean",
+                                   "tcnn-2y-eco-3-mt-46d-vsits2-mean",
+                                   "tcnn-2y-eco-4-pa-46d-vsits2-mean")
+)
 
 # ============================================================
 # Define intersection metrics function (with polygon disaggregation)
@@ -194,59 +210,34 @@ compute_metrics <- function(pol_ref, class_files, tile_id = "PRODES_Metrics", ov
   ))
 }
 
-rows <- list()
-for (tile in tiles) {
-
-  query   <- sprintf("SELECT * FROM prodes_2026_piori WHERE tile = '%s'", tile)
+for (tile in tiles){
+  versions <- versions_list[[tile]]
+  
+  query <- sprintf("SELECT * FROM prodes_2026_piori WHERE tile = '%s'", tile)
+  
   pol_ref <- read_sf(ref_path, query = query)
-  if (nrow(pol_ref) == 0) {
-    message("Tile ", tile, ": no PRODES polygons")
-    next
-  }
-  n_ref   <- nrow(sf::st_cast(sf::st_make_valid(pol_ref), "POLYGON"))
-
-  # Every version of the tile in the post_processed folder
-  for (class_dir in list.dirs(file.path(class_path, tile, "post_processed"), recursive = FALSE)) {
-
-    # Post-processed polygons (older runs used "rascunho-sits_t<tile>_<date>.gpkg")
-    class_files <- list.files(class_dir, pattern = paste0("^rascunho[-_]sits_t", tile, ".*\\.gpkg$"),
-                              full.names = TRUE)
-    if (length(class_files) == 0) next
-    message("\n#### ", tile, " | ", basename(class_dir))
-
-    metrics_results <- tryCatch(
-      compute_metrics(pol_ref = pol_ref, class_files = class_files, tile_id = tile, overwrite = TRUE),
-      error = function(e) { message("ERRO: ", conditionMessage(e)); NULL }
+  
+  for (version in versions){
+    # List the classified polygons
+    class_dir   <- file.path("data/class", tile, "post_processed", version)
+    
+    class_files <- list.files(
+      class_dir,
+      pattern    = paste0("rascunho_sits_t", tile, "\\.gpkg$"),
+      full.names = TRUE,
     )
-    if (is.null(metrics_results)) next
-
-    summ <- openxlsx::read.xlsx(metrics_results$out_path, sheet = "Summary_Intersection")
-    m    <- setNames(metrics_results$metricas$Media, paste0(rownames(metrics_results$metricas), "_media"))
-    rows[[length(rows) + 1]] <- data.frame(
-      tile                 = tile,
-      versao               = basename(class_dir),
-      n_poligonos_class    = nrow(sf::read_sf(class_files[1])),
-      n_poligonos_prodes   = n_ref,
-      area_prodes_ha       = summ$valor[1],
-      area_class_ha        = summ$valor[2],
-      intersecao_ha        = summ$valor[3],
-      pct_prodes_detectado = summ$valor[4],
-      pct_class_confirmado = summ$valor[5],
-      t(m),
-      check.names = FALSE
+    
+    # Verify that at least one file was found
+    #if (length(ref_prodes) == 0) stop("No PRODES reference file found.")
+    if (length(class_files) == 0) stop("No classification file found.")
+    
+    metrics_results <- compute_metrics(
+      pol_ref     = pol_ref,
+      class_files = class_files,
+      tile_id     = tile,
+      overwrite   = TRUE
     )
+    
   }
 }
 
-# Comparison table (one row per test/tile/version)
-if (length(rows) == 0) stop("No classification file found.")
-comparison <- dplyr::bind_rows(rows)
-comparison <- comparison[order(comparison$tile, comparison$versao), ]
-print(comparison)
-
-dir.create(plots_path, recursive = TRUE, showWarnings = FALSE)
-out_file <- file.path(plots_path, paste0("comparacao_", length(tiles), "-tiles_",
-                                       format(Sys.time(), "%Y-%m-%d_%Hh%M"), ".xlsx"))
-openxlsx::write.xlsx(comparison, out_file, overwrite = TRUE)
-write.csv(comparison, sub("xlsx$", "csv", out_file), row.names = FALSE)
-message("Comparison saved to: ", out_file)

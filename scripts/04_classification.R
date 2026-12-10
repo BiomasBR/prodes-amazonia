@@ -12,12 +12,12 @@ library(RColorBrewer)
 # Define the parameters: These are user-defined variables
 tiles           <- c('015006')
 model_type      <- "tcnn"           # "tcnn" or "ltae"
-model_tag       <- "vsits2"         # end of the model name
+model_tag       <- "vsits2"
 seg_version     <- "lsmm-snic-spac10-comp03-pad0-rectangular" #SITS recognizes the underscore (_) character as a separator.
 label_method    <- "mean"
-compute_uncertainty <- TRUE
+compute_uncertainty <- FALSE     # FALSE skips the uncertainty
 
-sheet_id        <- "1Wj9-NSBR-bzhro38a2YhqufL1agvfcpHy8DeFACHt-4"   # Google sheet (tabs SITS and PDI)
+sheet_id        <- "1qBLMgn-zZTKQLy-9wUXMn7gtJEX4WRtfACHiNZdEG58"
 
 # File and folder paths 
 models <- c("rf"   = "random_forest",
@@ -38,13 +38,11 @@ log_file <- file.path(log_path, paste0("erros_classificacao_",
                                        format(Sys.time(), "%Y-%m-%d_%Hh%Mm"),
                                        ".txt"))
 
-# Function to read the main image date and the eco of the tiles from the Google sheet::IMPORTANT
-# Stops listing every problem: tile missing or repeated, no date, tabs that disagree, unknown eco
+# Function to read the image date and the eco of each tile from the Google sheet::IMPORTANT
 read_tile_sheet <- function(tiles, sheet_id) {
   
   eco_codes <- c(roraima = "eco-1-rr", acre = "eco-2-ac", mato_grosso = "eco-3-mt", para = "eco-4-pa")
   
-  # Read one tab as text (the header row is found by the column names)
   read_tab <- function(tab, cols) {
     norm <- function(x) {
       x <- iconv(as.character(x), from = "UTF-8", to = "ASCII//TRANSLIT")
@@ -76,7 +74,6 @@ read_tile_sheet <- function(tiles, sheet_id) {
   for (t in unique(tiles)) {
     s  <- sits_tab[which(sits_tab$tile == t), ]
     id <- pdi_tab$id[which(pdi_tab$tile == t)]
-    # Empty date in SITS: date of the image ID in PDI
     if (nrow(s) == 1 && length(id) == 1 && is.na(s$date) && !is.na(id)) {
       s$date <- sub(paste0("^.*_", t, "_(\\d{4})(\\d{2})(\\d{2})_.*$"), "\\1-\\2-\\3", id)
     }
@@ -89,7 +86,6 @@ read_tile_sheet <- function(tiles, sheet_id) {
     } else if (is.na(s$eco) || !s$eco %in% names(eco_codes)) {
       problems <- c(problems, sprintf("%s: unknown eco '%s'", t, s$eco))
     } else {
-      # Number of 16-day dates of the 2-year cube that ends on the image date (46, 47, 48...)
       doy     <- as.integer(format(as.Date(s$date), "%j")) - 1L
       n_dates <- 34L + doy %/% 16L
       if (doy %% 16 != 0) problems <- c(problems, sprintf("%s: %s is not a BDC 16-day date", t, s$date))
@@ -104,7 +100,7 @@ read_tile_sheet <- function(tiles, sheet_id) {
   info
 }
 
-# Function to find the model of an eco and number of dates (the most recent one with the same tag)::IMPORTANT
+# Function to find the most recent model of the eco::IMPORTANT
 find_model <- function(model_type, var, model_tag) {
   files <- list.files("data/rds/model", full.names = TRUE, recursive = TRUE,
                       pattern = paste0("^", model_type, "-model_.*_", var, "-", model_tag, "_\\d{4}-.*\\.rds$"))
@@ -115,7 +111,6 @@ find_model <- function(model_type, var, model_tag) {
   files[order(created, decreasing = TRUE)][1]
 }
 
-# Image date, model and segments of each tile, checked before any processing
 tile_info <- read_tile_sheet(tiles, sheet_id)
 tile_info$model    <- vapply(tile_info$var, find_model, character(1), model_type = model_type, model_tag = model_tag)
 tile_info$segments <- NA
@@ -147,56 +142,264 @@ log_erro <- function(tile, etapa, cond) {
 }
 
 # ============================================================
-# 1.1 Uncertainty: entropy raster and box-plots
+# 1.1 Uncertainty
 # ============================================================
 
-# Step 1.1.1 -- Entropy of the probabilities (x 10000, UINT16), by blocks of rows
-compute_uncertainty_raster <- function(probs_file, tif_path, block_rows = 256) {
-  probs   <- terra::rast(probs_file)
-  entropy <- terra::rast(probs, nlyrs = 1)
-  terra::readStart(probs)
-  on.exit(terra::readStop(probs), add = TRUE)
-  terra::writeStart(entropy, tif_path, datatype = "INT2U", overwrite = TRUE,
-                    gdal = c("COMPRESS=DEFLATE", "PREDICTOR=2", "ZLEVEL=9"))
-  for (row in seq(1, terra::nrow(probs), by = block_rows)) {
-    n <- min(block_rows, terra::nrow(probs) - row + 1)
-    p <- terra::readValues(probs, row = row, nrows = n, mat = TRUE) / 10000
-    h <- p * log(p)
-    h[!is.na(p) & p <= 0] <- 0
-    terra::writeValues(entropy, round(-rowSums(h) * 10000), row, n)
+# Step 3.1 -- Define function to calculate entropy, rasterize and exclude .gpkg
+compute_uncertainty_raster <- function(
+    vector_cube,
+    tile_period_dir,
+    version,
+    multicores = n_cores,
+    memsize    = 180,
+    delete_gpkg = TRUE
+) {
+  
+  # Calculate uncertainty vector cube
+  sits_uncertainty(
+    vector_cube,
+    type       = "entropy",
+    multicores = n_cores,
+    memsize    = memsize,
+    output_dir = tile_period_dir,
+    version    = version,
+    progress   = TRUE
+  )
+  
+  # List entropy .gpkg files and get the most recent one
+  uncertainty_files <- list.files(
+    path      = tile_period_dir,
+    pattern   = "entropy.*\\.gpkg$",
+    full.names = TRUE
+  )
+  
+  # sits 2.0 writes the entropy directly as .tif
+  if (length(uncertainty_files) == 0) {
+    tif_path <- list.files(tile_period_dir, pattern = paste0("entropy_", version, "\\.tif$"), full.names = TRUE)
+    if (length(tif_path) == 0) stop("No entropy file found in: ", tile_period_dir)
+    tif_path <- tif_path[which.max(file.info(tif_path)$mtime)]
+    message("Uncertainty raster saved: ", tif_path)
+    return(invisible(tif_path))
   }
-  terra::writeStop(entropy)
+  uncertainty_file <- uncertainty_files[which.max(file.info(uncertainty_files)$mtime)]
+  
+  # Read the segment polygons file with entropy
+  uncertainty_polygons <- terra::vect(uncertainty_file)
+  
+  # Create a raster template based on uncertainty_polygons
+  raster_template <- terra::rast(
+    terra::ext(uncertainty_polygons),
+    res = terra::res(terra::rast(vector_cube$file_info[[1]]$path[1])),
+    crs = terra::crs(uncertainty_polygons)
+  )
+  
+  # Rasterize entropy values and scale to UINT16
+  uncertainty_raster       <- terra::rasterize(uncertainty_polygons, raster_template, field = "entropy")
+  uncertainty_raster_uint16 <- round(uncertainty_raster * 10000)
+  
+  # Plot
+  plot(
+    uncertainty_raster_uint16,
+    col     = grDevices::colorRampPalette(rev(RColorBrewer::brewer.pal(11, "Spectral")))(100),
+    maxcell = terra::ncell(uncertainty_raster_uint16),
+    main    = "Uncertainty Map - Full Resolution"
+  )
+  
+  # Save as .tif (UINT16, DEFLATE compressed)
+  tif_path <- file.path(
+    tile_period_dir,
+    paste0(tools::file_path_sans_ext(basename(uncertainty_file)), ".tif")
+  )
+  
+  terra::writeRaster(
+    uncertainty_raster_uint16,
+    filename  = tif_path,
+    datatype  = "INT2U",
+    overwrite = TRUE,
+    gdal      = c("COMPRESS=DEFLATE", "PREDICTOR=2", "ZLEVEL=9"),
+    progress  = TRUE
+  )
+  
+  # Delete the source .gpkg files (optional)
+  if (delete_gpkg) {
+    removed <- file.remove(uncertainty_files)
+    message("Deleted .gpkg files: ", paste(uncertainty_files[removed], collapse = ", "))
+  }
+  
   message("Uncertainty raster saved: ", tif_path)
   invisible(tif_path)
 }
 
-# Step 1.1.2 -- Box-plots of the uncertainty by class (sample of pixels)
-plot_uncertainty_boxplot <- function(class_file, entropy_file, labels, tile, version, plots_path,
-                                     high_uncert_perc = 0.90, n_sample = 200000) {
-  pts <- terra::spatSample(c(terra::rast(class_file), terra::rast(entropy_file)), n_sample,
-                           method = "regular", na.rm = TRUE)
-  names(pts)  <- c("id", "entropy")
-  pts$class   <- as.factor(labels[pts$id])
-  pts$entropy <- pts$entropy / 10000
-  threshold   <- stats::quantile(pts$entropy, high_uncert_perc, na.rm = TRUE)
+# Step 4.1 -- Define function to plot uncertainty by class box-plots
+plot_uncertainty_boxplot <- function(
+    output_dir,
+    band_uncertainty  = "entropy",
+    class_column      = "class",
+    tile,
+    version,
+    high_uncert_perc  = 0.90,
+    scale_factor      = 10000,
+    save_plot         = TRUE,
+    plots_path,
+    segments_file     = NULL,   # used when the class map is .tif
+    labels            = NULL,
+    width             = 12,
+    height            = 6,
+    dpi               = 150,
+    verbose           = TRUE
+)
+{
+  
+  # ---------------------------------------------------------------------------
+  # Helper: robust conversion of class_map to an sf object
+  # ---------------------------------------------------------------------------
+  read_class_map <- function(x) {
+    if (inherits(x, "sf")) return(x)
+    if (is.character(x) && file.exists(x)) return(sf::st_read(x, quiet = TRUE))
+    stop("class_map must be a file path (.gpkg) or an sf object.")
+  }
+  
+  # ---------------------------------------------------------------------------
+  # 0. Find entropy .tif and class .gpkg from output_dir
+  # ---------------------------------------------------------------------------
+  ent_files <- list.files(output_dir, pattern = paste0(tile, ".*entropy.*", version, "\\.tif$"),
+                          full.names = TRUE, ignore.case = TRUE)
+  if (length(ent_files) == 0) stop("No entropy .tif found for tile '", tile, "' version '", version, "' in: ", output_dir)
+  raster_uncertainty <- ent_files[which.max(file.info(ent_files)$mtime)]
+  if (verbose) message("  Using entropy raster: ", basename(raster_uncertainty))
+  
+  cls_files <- list.files(output_dir, pattern = paste0(tile, ".*class.*", version, "\\.gpkg$"),
+                          full.names = TRUE, ignore.case = TRUE)
+  cls_tif   <- NULL
+  if (length(cls_files) == 0) {
+    # sits 2.0 writes the class map as .tif
+    cls_tif <- list.files(output_dir, pattern = paste0(tile, ".*class.*", version, ".*\\.tif$"),
+                          full.names = TRUE, ignore.case = TRUE)
+    if (length(cls_tif) == 0 || is.null(segments_file)) {
+      stop("No class .gpkg found for tile '", tile, "' version '", version, "' in: ", output_dir)
+    }
+    cls_tif   <- cls_tif[which.max(file.info(cls_tif)$mtime)]
+    class_map <- segments_file
+    if (verbose) message("  Using class map: ", basename(cls_tif))
+  } else {
+    class_map <- cls_files[which.max(file.info(cls_files)$mtime)]
+    if (verbose) message("  Using class map: ", basename(class_map))
+  }
+  
+  # ---------------------------------------------------------------------------
+  # 1. Read entropy raster
+  # ---------------------------------------------------------------------------
+  if (verbose) message("[1/3] Reading entropy raster...")
+  r_ent <- terra::rast(raster_uncertainty)
+  idx   <- grep(band_uncertainty, names(r_ent), ignore.case = TRUE)
+  if (length(idx) == 0 && terra::nlyr(r_ent) == 1) idx <- 1   # sits 2.0 names the band "uncert_value"
+  if (length(idx) == 0)
+    stop("Band '", band_uncertainty, "' not found. Available bands: ",
+         paste(names(r_ent), collapse = ", "))
+  r_ent        <- r_ent[[idx[1]]]
+  names(r_ent) <- "entropy"
+  
+  # ---------------------------------------------------------------------------
+  # 2. Read classification map using the robust helper
+  # ---------------------------------------------------------------------------
+  if (verbose) message("[2/3] Reading classification map...")
+  sf_cls <- read_class_map(class_map)
+  if (!is.null(cls_tif)) {
+    ids <- terra::extract(terra::rast(cls_tif), terra::vect(sf::st_centroid(sf_cls)))[[2]]
+    sf_cls[[class_column]] <- labels[ids]
+  }
+  
+  if (verbose) message("  Class column: '", class_column, "'")
+  
+  sf_cls <- sf_cls |>
+    dplyr::rename(class = dplyr::all_of(class_column)) |>
+    dplyr::mutate(class = as.character(class))
+  
+  if (verbose) {
+    unique_classes <- sort(unique(sf_cls$class))
+    message("  Classes: ", paste(unique_classes, collapse = ", "))
+    message("  Total segments: ", nrow(sf_cls))
+  }
+  
+  # ---------------------------------------------------------------------------
+  # 3. Extraction of entropy at segment centroids
+  # ---------------------------------------------------------------------------
+  if (verbose) message("[3/3] Extracting entropy at segment centroids...")
+  centroids <- sf::st_centroid(sf_cls)
+  ent_vals  <- terra::extract(
+    r_ent,
+    terra::vect(centroids)
+  )
+  sf_cls$entropy_raw <- ent_vals$entropy
+  
+  sf_cls <- sf_cls[!is.na(sf_cls$entropy_raw), ]
+  if (verbose) message("  Segments with valid entropy: ", nrow(sf_cls))
+  
+  # ---------------------------------------------------------------------------
+  # 4. Scale entropy values if necessary
+  # ---------------------------------------------------------------------------
+  max_val <- max(sf_cls$entropy_raw, na.rm = TRUE)
+  if (max_val > 10 && scale_factor != 1) {
+    if (verbose) message("  Entropy values appear scaled (max = ", max_val,
+                         "), dividing by ", scale_factor, "...")
+    sf_cls$entropy <- sf_cls$entropy_raw / scale_factor
+  } else {
+    sf_cls$entropy <- sf_cls$entropy_raw
+  }
+  
+  # ---------------------------------------------------------------------------
+  # 5. Prepare data for plotting
+  # ---------------------------------------------------------------------------
+  pts <- sf_cls |>
+    sf::st_drop_geometry() |>
+    dplyr::select(class, entropy) |>
+    dplyr::mutate(class = as.factor(class))
+  
+  threshold <- stats::quantile(pts$entropy, high_uncert_perc, na.rm = TRUE)
+  
+  n_cls <- nlevels(pts$class)
+  colors <- scales::hue_pal()(n_cls)
   
   p <- pts |>
-    dplyr::mutate(class = forcats::fct_reorder(class, entropy, .fun = stats::median, .desc = TRUE)) |>
+    dplyr::mutate(
+      class = forcats::fct_reorder(class, entropy, .fun = stats::median, .desc = TRUE)
+    ) |>
     ggplot2::ggplot(ggplot2::aes(x = class, y = entropy, fill = class)) +
     ggplot2::geom_violin(alpha = 0.35, color = NA) +
     ggplot2::geom_boxplot(width = 0.3, outlier.size = 0.4, outlier.alpha = 0.3) +
-    ggplot2::geom_hline(yintercept = threshold, linetype = "dashed", color = "red", linewidth = 0.8) +
-    ggplot2::scale_fill_manual(values = scales::hue_pal()(nlevels(pts$class)), guide = "none") +
-    ggplot2::labs(title = "Entropy Distribution by Class", x = NULL, y = "Entropy distribution",
-                  subtitle = "Red dashed line = high uncertainty threshold") +
+    ggplot2::geom_hline(
+      yintercept = threshold, linetype = "dashed",
+      color = "red", linewidth = 0.8
+    ) +
+    ggplot2::annotate(
+      "text", x = Inf, y = threshold, hjust = 1.05, vjust = -0.5,
+      label = paste0("P", high_uncert_perc * 100),
+      color = "red", size = 3.2
+    ) +
+    ggplot2::scale_fill_manual(values = colors, guide = "none") +
+    ggplot2::labs(
+      title    = "Entropy Distribution by Class",
+      subtitle = "Red dashed line = high uncertainty threshold",
+      x        = NULL,
+      y        = "Entropy distribution"
+    ) +
     ggplot2::theme_minimal(base_size = 12) +
-    ggplot2::theme(axis.text.x = ggplot2::element_text(angle = 35, hjust = 1),
-                   plot.title  = ggplot2::element_text(face = "bold"))
+    ggplot2::theme(
+      axis.text.x = ggplot2::element_text(angle = 35, hjust = 1),
+      plot.title  = ggplot2::element_text(face = "bold")
+    )
   
-  dir.create(plots_path, showWarnings = FALSE, recursive = TRUE)
-  file_path <- file.path(plots_path, paste0("bxplt-uncertainty-by-class_", tile, "_", version, ".png"))
-  ggplot2::ggsave(file_path, p, width = 12, height = 6, dpi = 150, bg = "white")
-  message("Plot saved to: ", file_path)
+  # ---------------------------------------------------------------------------
+  # 5. Save plot
+  # ---------------------------------------------------------------------------
+  if (save_plot) {
+    dir.create(plots_path, showWarnings = FALSE, recursive = TRUE)
+    file_name <- paste0("bxplt-uncertainty-by-class_", tile, "_", version, ".png")
+    file_path <- file.path(plots_path, file_name)
+    ggplot2::ggsave(file_path, p, width = width, height = height, dpi = dpi, bg = "white")
+    if (verbose) message("Plot saved to: ", normalizePath(file_path))
+  }
+  print(p)
   invisible(p)
 }
 
@@ -254,7 +457,7 @@ for (tile in tiles) {
     # --- 2.1 Raw tile cube ---
     cube <- build_cube(tile, info$date, sits_timeline(model))
     
-    # Folder with only the segments of the image date (link), so SITS cannot mix other dates
+    # Folder with only the segments of the image date
     segs_dir <- file.path(tempdir(), tools::file_path_sans_ext(basename(info$segments)))
     dir.create(segs_dir, showWarnings = FALSE)
     file.symlink(normalizePath(info$segments), file.path(segs_dir, basename(info$segments)))
@@ -312,12 +515,24 @@ for (tile in tiles) {
     # --- 2.8 Uncertainty ---
     if (compute_uncertainty) {
       cat("Uncertainty...")
-      files        <- list.files(tile_period_dir, full.names = TRUE)
-      probs_file   <- grep(paste0("_", tile, "_.*_", info$date, "_probs_", version, "\\.tif$"), files, value = TRUE)
-      class_file   <- grep(paste0("_", tile, "_.*_", info$date, "_class_", version, "-", label_method, "\\.tif$"), files, value = TRUE)
-      entropy_file <- sub("_probs_", "_entropy_", probs_file)
-      compute_uncertainty_raster(probs_file, entropy_file)
-      plot_uncertainty_boxplot(class_file, entropy_file, sits_labels(model), tile, version, plots_path)
+      compute_uncertainty_raster(
+        vector_cube     = class_prob,
+        tile_period_dir = tile_period_dir,
+        version         = version,
+        multicores      = n_cores,
+        memsize         = memsize,
+        delete_gpkg     = TRUE  # Keep the .gpkg file if you want to inspect it beforehand
+      )
+      plot_uncertainty_boxplot(
+        output_dir        = tile_period_dir,
+        tile              = tile,
+        version           = version,
+        high_uncert_perc  = 0.90,
+        plots_path        = plots_path,
+        segments_file     = info$segments,
+        labels            = sits_labels(model),
+        verbose           = TRUE
+      )
     }
     cat("Tile", tile, "finalizada com sucesso!\n")
 

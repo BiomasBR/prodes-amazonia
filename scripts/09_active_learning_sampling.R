@@ -17,7 +17,7 @@ model_tag    <- "vsits2"         # end of the model name
 seg_version  <- "lsmm-snic-spac10-comp03-pad0-rectangular"
 n_cores      <- 28
 memsize      <- 180
-sheet_id     <- "1Wj9-NSBR-bzhro38a2YhqufL1agvfcpHy8DeFACHt-4"   # Google sheet (tabs SITS and PDI)
+sheet_id     <- "1qBLMgn-zZTKQLy-9wUXMn7gtJEX4WRtfACHiNZdEG58"   # Google sheet (tabs SITS and PDI)
 sits_parallel(workers = n_cores)
 
 # Function to read the main image date and the eco of the tiles from the Google sheet::IMPORTANT

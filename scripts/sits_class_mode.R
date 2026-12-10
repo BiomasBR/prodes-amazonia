@@ -8,7 +8,7 @@ tile            <- "015006"
 model_type      <- "tcnn"           # "tcnn" or "ltae" (the same of 04_classification.R)
 model_tag       <- "vsits2"         # end of the model name
 seg_version     <- "lsmm-snic-spac10-comp03-pad0-rectangular"
-sheet_id        <- "1Wj9-NSBR-bzhro38a2YhqufL1agvfcpHy8DeFACHt-4"   # Google sheet (tabs SITS and PDI)
+sheet_id        <- "1qBLMgn-zZTKQLy-9wUXMn7gtJEX4WRtfACHiNZdEG58"   # Google sheet (tabs SITS and PDI)
 
 # Function to read the main image date and the eco of the tiles from the Google sheet::IMPORTANT
 # Stops listing every problem: tile missing or repeated, no date, tabs that disagree, unknown eco

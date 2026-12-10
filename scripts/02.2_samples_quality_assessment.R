@@ -19,7 +19,7 @@ config_dir    <- ".."
 plots_dir     <- "data/plots/som"
 
 # Eco of the tiles, from the Google sheet
-sheet_id        <- "1Wj9-NSBR-bzhro38a2YhqufL1agvfcpHy8DeFACHt-4"   # Google sheet (tabs SITS and PDI)
+sheet_id        <- "1qBLMgn-zZTKQLy-9wUXMn7gtJEX4WRtfACHiNZdEG58"   # Google sheet (tabs SITS and PDI)
 # Function to read the eco of the tiles from the Google sheet (read only)::IMPORTANT
 # Stops listing every problem: tile missing or repeated, unknown eco, tiles of different ecos
 # Warns (without stopping) if the image date of a tile needs another number of dates
