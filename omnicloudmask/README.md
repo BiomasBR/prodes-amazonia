@@ -6,7 +6,7 @@
   <img src="https://img.shields.io/badge/CUDA-NVIDIA-76B900?logo=nvidia&logoColor=white" alt="CUDA NVIDIA" />
 </p>
 
-Mapeamento individual de nuvens e sombras nos mosaicos Sentinel-2 de 16 dias do Brazil Data Cube (`S2-16D-2`) (FERREIRA et al., 2020), com uma adaptação do modelo OmniCloudMask (OCM) (WRIGHT et al., 2025). O OCM foi treinado com cenas de um único dia, enquanto o mosaico reúne, pixel a pixel, observações de datas diferentes. Aplicado direto no mosaico, o modelo pode confundir a mudança de data com névoa e deixar de fora nuvens cortadas pelas emendas. Nesta adaptação, a classificação do OCM indica a localização de nuvens e sombras, e os contornos são definidos pela comparação da imagem com a mesma área sem nuvem.
+Mapeamento individual de nuvens e sombras nos mosaicos Sentinel-2 de 16 dias do Brazil Data Cube (`S2-16D-2`) (FERREIRA et al., 2020), em adaptação ao modelo OmniCloudMask (OCM) (WRIGHT et al., 2025). O OCM foi treinado com cenas de um único dia, enquanto o mosaico reúne, pixel a pixel, observações de datas diferentes. Aplicado direto no mosaico, o modelo pode confundir a mudança de data com névoa e deixar de fora nuvens cortadas pelas emendas. Enquanto que no método atual, a classificação indica a localização de nuvens e sombras, e os contornos são definidos pela comparação da imagem com a mesma área sem nuvem.
 
 ## Resultado
 
@@ -14,7 +14,7 @@ Mapeamento individual de nuvens e sombras nos mosaicos Sentinel-2 de 16 dias do 
   <img src="docs/comparacao_metodos.png" width="100%" alt="Mosaico, OCM original e método atual em quatro recortes de 5 × 5 km" />
 </p>
 
-<p align="center"><sub>Recortes de 5 × 5 km sobre as imagens de interpretação do Prodes 2026 (R = B11, G = B08, B = B04). O OCM original é o modelo aplicado direto no mosaico, com bandas a 20 m. Em vermelho, os polígonos de nuvem e sombra.</sub></p>
+<p align="center"><sub>Recortes de 5 × 5 km sobre as imagens de interpretação do Prodes 2026 (R = B11, G = B08, B = B04). O OCM original é o modelo aplicado direto no mosaico, com bandas a 20 metros. Em vermelho, os polígonos de nuvem e sombra.</sub></p>
 
 ## Instalação
 
