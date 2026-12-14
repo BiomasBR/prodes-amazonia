@@ -6,9 +6,7 @@
   <img src="https://img.shields.io/badge/CUDA-NVIDIA-76B900?logo=nvidia&logoColor=white" alt="CUDA NVIDIA" />
 </p>
 
-Mapeamento individual de nuvens e sombras nos mosaicos Sentinel-2 de 16 dias do Brazil Data Cube (`S2-16D-2`) (FERREIRA et al., 2020), com uma adaptação do modelo OmniCloudMask (OCM) (WRIGHT et al., 2025).
-
-O OCM foi treinado com cenas de um único dia, enquanto o mosaico reúne, pixel a pixel, observações de datas diferentes. Aplicado direto no mosaico, o modelo pode confundir a mudança de data com névoa e deixar de fora nuvens cortadas pelas emendas. Nesta adaptação, ele indica onde procurar, e o contorno de cada nuvem é definido pela comparação da imagem com a mesma área sem nuvem.
+Mapeamento individual de nuvens e sombras nos mosaicos Sentinel-2 de 16 dias do Brazil Data Cube (`S2-16D-2`) (FERREIRA et al., 2020), com uma adaptação do modelo OmniCloudMask (OCM) (WRIGHT et al., 2025). O OCM foi treinado com cenas de um único dia, enquanto o mosaico reúne, pixel a pixel, observações de datas diferentes. Aplicado direto no mosaico, o modelo pode confundir a mudança de data com névoa e deixar de fora nuvens cortadas pelas emendas. Nesta adaptação, ele indica onde procurar, e o contorno de cada nuvem é definido pela comparação da imagem com a mesma área sem nuvem.
 
 ## Resultado
 
@@ -26,7 +24,7 @@ Requer Python 3.10 ou superior e, de preferência, uma GPU NVIDIA com CUDA. Inst
 pip install omnicloudmask rasterio geopandas pyogrio pystac-client scipy scikit-image "shapely>=2.1"
 ```
 
-Os pesos do modelo são baixados na primeira execução.
+Os pesos do modelo são baixados na primeira execução, que precisa de acesso à internet. Sem GPU, o script roda na CPU, mas o processamento é bem mais lento.
 
 ## Uso
 
@@ -37,7 +35,7 @@ python ocm_prodes.py 021004 002013    # só os tiles informados
 
 As datas das imagens são lidas da planilha de controle, que não é alterada. O script pula as cenas que já têm zip na pasta de saída, e uma execução interrompida continua de onde parou. Para refazer uma cena, apague o zip correspondente.
 
-As configurações ficam no início do [`ocm_prodes.py`](ocm_prodes.py):
+As configurações ficam no início do [`ocm_prodes.py`](ocm_prodes.py) e estão resumidas na tabela abaixo. Os limiares do método vêm logo em seguida no script, em um bloco separado.
 
 | Parâmetro | Descrição |
 | --- | --- |
@@ -49,13 +47,15 @@ As configurações ficam no início do [`ocm_prodes.py`](ocm_prodes.py):
 | `GPU_JOBS` | Tiles que usam a GPU ao mesmo tempo, cerca de 13 GB para cada um |
 | `STAC_URL` | Catálogo STAC. O padrão é o servidor interno do BDC; fora do BDC Lab, use `https://data.inpe.br/bdc/stac/v1` |
 
-Em uma GPU H100 (MIG 3g.47gb), com cinco tiles em paralelo, cada cena leva de 4 a 7 minutos.
+Em uma GPU H100 (MIG 3g.47gb), com cinco tiles em paralelo, cada cena leva de 4 a 7 minutos. O tempo depende do número de datas que formam o mosaico, pois o modelo é aplicado a cada passagem do satélite. O andamento e a previsão de término aparecem no terminal.
 
 ## Metodologia
 
 <p align="center">
   <img src="docs/fluxograma.png" width="100%" alt="Etapas do método: imagens, OmniCloudMask, superfície limpa, nuvem e sombra, mapeamento individual" />
 </p>
+
+O método parte do mosaico e das cenas que o formaram, classificados pelo OCM. Em seguida, a imagem é comparada com a superfície limpa, e dessa comparação saem as nuvens e as sombras, mapeadas individualmente. A figura mostra essa sequência, da esquerda para a direita, em um recorte do tile 008005.
 
 ### 1. OmniCloudMask
 
@@ -76,7 +76,7 @@ Nuvens são mais claras que a superfície limpa na banda B02. Sombras são mais 
 | Nuvem | Aumento da B02 em relação à superfície limpa (reflectância × 10.000) | > 170 | > 100 |
 | Sombra | Razão entre a imagem e a superfície limpa | < 0,68 | < 0,80 |
 
-Manchas de névoa transparente maiores que 3 ha e áreas escurecidas sem borda visível maiores que 2 ha são descartadas.
+Manchas de névoa transparente maiores que 3 ha e áreas escurecidas sem borda visível maiores que 2 ha são descartadas. No primeiro caso, a superfície continua visível sob a névoa; no segundo, trata-se apenas de menor iluminação. Se houver um núcleo bem escuro e de borda nítida dentro dessas áreas, só ele é mantido como sombra.
 
 ### 4. Mapeamento individual
 
@@ -88,7 +88,7 @@ Cada nuvem recebe o seu próprio polígono. Nuvens encostadas são separadas na 
 
 ## Produto
 
-Os arquivos são gravados em `prodes.amz/data/raw/cloud/`:
+Os arquivos são gravados em `prodes.amz/data/raw/cloud/`, em duas subpastas criadas pelo script. A pasta `cloud_np/` guarda as máscaras finais, uma por cena, e a `labels/`, os arquivos intermediários.
 
 | Arquivo | Conteúdo |
 | --- | --- |
@@ -106,4 +106,4 @@ WRIGHT, N.; DUNCAN, J. M. A.; CALLOW, J. N.; THOMPSON, S. E.; GEORGE, R. J. Trai
 
 ## Licença
 
-Distribuído sob a licença [GNU GPL v3.0](../LICENSE).
+Este código é distribuído sob a licença [GNU GPL v3.0](../LICENSE). Ele pode ser usado, modificado e redistribuído, desde que as versões distribuídas mantenham a mesma licença.
