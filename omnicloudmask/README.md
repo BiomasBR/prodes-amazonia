@@ -6,7 +6,9 @@
   <img src="https://img.shields.io/badge/CUDA-NVIDIA-76B900?logo=nvidia&logoColor=white" alt="CUDA NVIDIA" />
 </p>
 
-Máscara de nuvem e sombra para os mosaicos Sentinel-2 de 16 dias do Brazil Data Cube (`S2-16D-2`) (FERREIRA et al., 2020), adaptando o modelo OmniCloudMask (OCM) (WRIGHT et al., 2025). O OCM foi treinado com cenas de um único dia, enquanto o mosaico reúne, pixel a pixel, observações de datas diferentes. Aplicado direto no mosaico, pode confundir a mudança de data com névoa e deixar nuvens cortadas pelas emendas. Aqui, o modelo indica onde procurar, e o contorno de cada nuvem sai da comparação da imagem com a mesma área sem nuvem.
+Mapeamento individual de nuvens e sombras nos mosaicos Sentinel-2 de 16 dias do Brazil Data Cube (`S2-16D-2`) (FERREIRA et al., 2020), com uma adaptação do modelo OmniCloudMask (OCM) (WRIGHT et al., 2025).
+
+O OCM foi treinado com cenas de um único dia, enquanto o mosaico reúne, pixel a pixel, observações de datas diferentes. Aplicado direto no mosaico, o modelo pode confundir a mudança de data com névoa e deixar de fora nuvens cortadas pelas emendas. Nesta adaptação, ele indica onde procurar, e o contorno de cada nuvem é definido pela comparação da imagem com a mesma área sem nuvem.
 
 ## Resultado
 
@@ -14,11 +16,11 @@ Máscara de nuvem e sombra para os mosaicos Sentinel-2 de 16 dias do Brazil Data
   <img src="docs/comparacao_metodos.png" width="100%" alt="Mosaico, OCM original e método atual em quatro recortes de 5 × 5 km" />
 </p>
 
-<p align="center"><sub>Recortes de 5 × 5 km sobre as imagens de interpretação do Prodes 2026 (R = B11, G = B08, B = B04). O OCM original é o modelo aplicado direto no mosaico, com bandas a 20 m. As linhas vermelhas são os limites dos polígonos.</sub></p>
+<p align="center"><sub>Recortes de 5 × 5 km sobre as imagens de interpretação do Prodes 2026 (R = B11, G = B08, B = B04). O OCM original é o modelo aplicado direto no mosaico, com bandas a 20 m. Em vermelho, os polígonos de nuvem e sombra.</sub></p>
 
 ## Instalação
 
-Requer Python 3.10 ou superior e, de preferência, uma GPU NVIDIA com CUDA. Instale o [PyTorch](https://pytorch.org/get-started/locally/) para a sua versão de CUDA e depois:
+Requer Python 3.10 ou superior e, de preferência, uma GPU NVIDIA com CUDA. Instale primeiro o [PyTorch](https://pytorch.org/get-started/locally/) compatível com a sua versão de CUDA e, em seguida, as demais bibliotecas:
 
 ```bash
 pip install omnicloudmask rasterio geopandas pyogrio pystac-client scipy scikit-image "shapely>=2.1"
@@ -33,56 +35,56 @@ python ocm_prodes.py                  # tiles selecionados na planilha de contro
 python ocm_prodes.py 021004 002013    # só os tiles informados
 ```
 
-As datas das imagens vêm da planilha de controle, que é apenas lida. Cenas que já têm zip na pasta de saída são puladas, e por isso uma execução interrompida continua de onde parou. Para refazer uma cena, apague o zip dela.
+As datas das imagens são lidas da planilha de controle, que não é alterada. O script pula as cenas que já têm zip na pasta de saída, e uma execução interrompida continua de onde parou. Para refazer uma cena, apague o zip correspondente.
 
 As configurações ficam no início do [`ocm_prodes.py`](ocm_prodes.py):
 
 | Parâmetro | Descrição |
 | --- | --- |
-| `TILES` | Tiles da grade BDC_SM_V2 (`hhhvvv`). Se vazio, vale `ORD_RANGE` |
+| `TILES` | Tiles da grade BDC_SM_V2 (`hhhvvv`). Se a lista estiver vazia, vale `ORD_RANGE` |
 | `ORD_RANGE` | Faixa da coluna "Ord." da aba SITS (`None` = sem limite) |
 | `TYPES_TO_RUN` | Cenas primárias (`primary`), secundárias (`secondary`) ou ambas |
-| `OUT_DIR` | Pasta de saída. Também aceita a variável de ambiente `OCM_OUT_DIR` |
-| `WORKERS` | Tiles processados ao mesmo tempo, com cerca de 25 GB de memória cada. Também aceita `OCM_WORKERS` |
-| `GPU_JOBS` | Quantos deles usam a GPU ao mesmo tempo, com cerca de 13 GB cada |
-| `STAC_URL` | Servidor interno do BDC. Fora do BDC Lab, use `https://data.inpe.br/bdc/stac/v1` |
+| `OUT_DIR` | Pasta de saída (ou variável de ambiente `OCM_OUT_DIR`) |
+| `WORKERS` | Tiles processados ao mesmo tempo, cerca de 25 GB de memória para cada um (ou variável `OCM_WORKERS`) |
+| `GPU_JOBS` | Tiles que usam a GPU ao mesmo tempo, cerca de 13 GB para cada um |
+| `STAC_URL` | Catálogo STAC. O padrão é o servidor interno do BDC; fora do BDC Lab, use `https://data.inpe.br/bdc/stac/v1` |
 
-Com a configuração padrão, numa H100 MIG 3g.47gb, cada cena leva de 4 a 7 minutos, com cinco tiles em paralelo.
+Em uma GPU H100 (MIG 3g.47gb), com cinco tiles em paralelo, cada cena leva de 4 a 7 minutos.
 
 ## Metodologia
 
 <p align="center">
-  <img src="docs/fluxograma.png" width="100%" alt="Fluxograma do método" />
+  <img src="docs/fluxograma.png" width="100%" alt="Etapas do método: imagens, OmniCloudMask, superfície limpa, nuvem e sombra, mapeamento individual" />
 </p>
 
-### 1. Onde há nuvem
+### 1. OmniCloudMask
 
-O OCM classifica cada pixel em limpo, nuvem espessa, nuvem fina ou sombra a partir das bandas B04, B03 e B8A. Ele roda no mosaico e também nas cenas Sentinel-2 L2A dos dias que o formaram, identificados pela banda `PROVENANCE`. Quando há mais de uma passagem no mesmo dia, cada pixel recebe a classe da passagem com os valores de B04 e B03 mais próximos do mosaico. Se nenhuma for compatível, vale a classe do próprio mosaico.
+A partir das bandas B04, B03 e B8A, o OCM classifica cada pixel em limpo, nuvem espessa, nuvem fina ou sombra. O modelo é aplicado ao mosaico e às cenas Sentinel-2 L2A que o formaram, localizadas pelas datas da banda `PROVENANCE`. Se houver mais de uma passagem no mesmo dia, cada pixel recebe a classe daquela com valores de B04 e B03 mais próximos do mosaico. Se nenhuma for compatível, vale a classe obtida no próprio mosaico.
 
-A partir da versão de processamento 04.00, as cenas L2A guardam a reflectância somada a 1000, e o mosaico não. Esse valor é descontado antes da comparação.
+Desde a versão de processamento 04.00, as cenas L2A trazem um acréscimo de 1000 na reflectância, que não existe no mosaico. Esse valor é descontado antes da classificação.
 
 ### 2. Superfície limpa
 
-A referência de cada pixel é a mediana das observações sem nuvem dos 415 dias anteriores à imagem, segundo a banda SCL. Como cada data do mosaico tem luz e atmosfera próprias, a diferença entre a imagem e a referência é ajustada separadamente por data de aquisição, com base nos pixels limpos da vizinhança.
+A superfície limpa é a referência de como cada pixel aparece sem nuvem: a mediana das observações que a banda SCL indica como limpas nos 415 dias anteriores à imagem. Como a iluminação e a atmosfera variam entre as datas do mosaico, a comparação com essa referência é ajustada para cada data de aquisição, com base nos pixels limpos da vizinhança.
 
 ### 3. Nuvem e sombra
 
-A nuvem é o que está mais claro na B02 do que a superfície limpa. A sombra é o que está mais escuro na B8A e na B11 ou, em água barrenta, na B04. Nos dois casos, um limiar mais rígido localiza o núcleo e outro, mais brando, leva o contorno até a borda:
+Nuvens são mais claras que a superfície limpa na banda B02. Sombras são mais escuras nas bandas B8A e B11 ou, sobre água barrenta, na B04. Nos dois casos, um limiar mais rígido identifica o núcleo, e outro, mais brando, estende o contorno até a borda:
 
 | Classe | Medida | Núcleo | Borda |
 | --- | --- | ---: | ---: |
-| Nuvem | B02 acima da superfície limpa (reflectância × 10.000) | 170 | 100 |
-| Sombra | Fração do brilho da superfície limpa | 0,68 | 0,80 |
+| Nuvem | Aumento da B02 em relação à superfície limpa (reflectância × 10.000) | > 170 | > 100 |
+| Sombra | Razão entre a imagem e a superfície limpa | < 0,68 | < 0,80 |
 
-Névoa transparente com mais de 3 ha e escurecimentos sem borda visível com mais de 2 ha são descartados.
+Manchas de névoa transparente maiores que 3 ha e áreas escurecidas sem borda visível maiores que 2 ha são descartadas.
 
 ### 4. Mapeamento individual
 
-Nuvens encostadas são separadas no vale de brilho entre elas, qualquer que seja o tamanho, e as sombras formam polígonos à parte. Depois:
+Cada nuvem recebe o seu próprio polígono. Nuvens encostadas são separadas na faixa menos brilhante entre elas, e as sombras são mapeadas à parte. Na limpeza final:
 
-- pedaços menores que 0,25 ha se juntam ao vizinho com a maior borda em comum; os isolados só ficam se forem nuvem espessa;
-- áreas limpas de até 1 ha dentro de uma nuvem são preenchidas, e nenhum polígono fica dentro de outro;
-- as bordas são simplificadas em 10 m, sem abrir frestas entre polígonos vizinhos.
+- fragmentos menores que 0,25 ha são unidos ao vizinho com a maior borda em comum; os isolados só são mantidos se forem nuvem espessa;
+- áreas limpas de até 1 ha no interior de uma nuvem são preenchidas, e polígonos contidos em outro são incorporados a ele;
+- as bordas são simplificadas com tolerância de 10 m, sem criar vãos entre polígonos vizinhos.
 
 ## Produto
 
@@ -92,9 +94,9 @@ Os arquivos são gravados em `prodes.amz/data/raw/cloud/`:
 | --- | --- |
 | `cloud_np/rascunho_cloud_<tile>.zip` | Máscara da cena primária |
 | `cloud_np/rascunho_cloud_secundaria_<tile>.zip` | Máscara da cena secundária |
-| `labels/<tile>_<tipo>_<data>.npz` | Classes do OCM nas cenas de origem, reaproveitadas se a cena for refeita |
+| `labels/<tile>_<tipo>_<data>.npz` | Classes do OCM nas cenas de origem, reaproveitadas quando a cena é refeita |
 
-Cada zip traz um shapefile de polígonos em SIRGAS 2000 (EPSG:4674), feito a partir de uma máscara de 10 m. O único atributo é o `id`, sequencial, sem distinção entre nuvem e sombra.
+Cada zip contém um shapefile de polígonos em SIRGAS 2000 (EPSG:4674), gerado na resolução de 10 m. O único atributo é o `id`, um número sequencial; o arquivo não distingue nuvem de sombra.
 
 ## Referências
 
