@@ -6,9 +6,7 @@
   <img src="https://img.shields.io/badge/CUDA-NVIDIA-76B900?logo=nvidia&logoColor=white" alt="CUDA NVIDIA" />
 </p>
 
-Máscara de nuvem e sombra de nuvem para as imagens do Prodes, com um polígono por nuvem. As imagens são os mosaicos Sentinel-2 de 16 dias do Brazil Data Cube (`S2-16D-2`) (FERREIRA et al., 2020), e a detecção parte do modelo OmniCloudMask (OCM) (WRIGHT et al., 2025).
-
-O OCM foi treinado com cenas de um único dia, enquanto o mosaico reúne, pixel a pixel, observações de datas diferentes. Aplicado direto no mosaico, ele confunde a mudança de data com névoa e deixa passar nuvens cortadas pelas emendas. Aqui, o modelo indica onde procurar, e o contorno de cada nuvem sai da comparação da imagem com a mesma área sem nuvem.
+Máscara de nuvem e sombra para os mosaicos Sentinel-2 de 16 dias do Brazil Data Cube (`S2-16D-2`) (FERREIRA et al., 2020), adaptando o modelo OmniCloudMask (OCM) (WRIGHT et al., 2025). O OCM foi treinado com cenas de um único dia, enquanto o mosaico reúne, pixel a pixel, observações de datas diferentes. Aplicado direto no mosaico, pode confundir a mudança de data com névoa e deixar nuvens cortadas pelas emendas. Aqui, o modelo indica onde procurar, e o contorno de cada nuvem sai da comparação da imagem com a mesma área sem nuvem.
 
 ## Resultado
 
@@ -17,15 +15,6 @@ O OCM foi treinado com cenas de um único dia, enquanto o mosaico reúne, pixel 
 </p>
 
 <p align="center"><sub>Recortes de 5 × 5 km sobre as imagens de interpretação do Prodes 2026 (R = B11, G = B08, B = B04). O OCM original é o modelo aplicado direto no mosaico, com bandas a 20 m. As linhas vermelhas são os limites dos polígonos.</sub></p>
-
-| Tile | OCM original | Método atual | O que muda |
-| --- | ---: | ---: | --- |
-| 008005 | 98,7% | 15,0% | A floresta limpa sai da máscara, e nuvens e sombras ficam em polígonos próprios |
-| 002012 | 6,9% | 15,7% | Entram as nuvens cortadas pelas emendas do mosaico |
-| 011010 | 6,4% | 14,3% | Entram os restos de nuvem em volta das áreas trocadas por outra data |
-| 002011 | 42,5% | 13,2% | Fica o centro da nuvem fina; a névoa transparente em volta, que deixa ver a floresta, sai |
-
-Os valores são a parte do recorte coberta pela máscara. Os recortes foram escolhidos em locais onde os dois métodos discordam; em nuvens isoladas sobre floresta, os resultados são parecidos.
 
 ## Instalação
 
@@ -87,7 +76,7 @@ A nuvem é o que está mais claro na B02 do que a superfície limpa. A sombra é
 
 Névoa transparente com mais de 3 ha e escurecimentos sem borda visível com mais de 2 ha são descartados.
 
-### 4. Um polígono por nuvem
+### 4. Mapeamento individual
 
 Nuvens encostadas são separadas no vale de brilho entre elas, qualquer que seja o tamanho, e as sombras formam polígonos à parte. Depois:
 
@@ -106,12 +95,6 @@ Os arquivos são gravados em `prodes.amz/data/raw/cloud/`:
 | `labels/<tile>_<tipo>_<data>.npz` | Classes do OCM nas cenas de origem, reaproveitadas se a cena for refeita |
 
 Cada zip traz um shapefile de polígonos em SIRGAS 2000 (EPSG:4674), feito a partir de uma máscara de 10 m. O único atributo é o `id`, sequencial, sem distinção entre nuvem e sombra.
-
-## Limitações
-
-- A avaliação até aqui foi visual. Falta medir omissão e inclusão com uma amostra de pontos interpretados.
-- Nuvem fina sobre água barrenta muito clara pode ficar de fora em parte, como no estuário do tile 027005.
-- Trechos muito escuros vindos de outra data do mosaico podem ser marcados como sombra, como no tile 013010.
 
 ## Referências
 
