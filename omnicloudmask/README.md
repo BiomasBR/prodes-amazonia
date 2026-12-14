@@ -6,141 +6,114 @@
   <img src="https://img.shields.io/badge/CUDA-NVIDIA-76B900?logo=nvidia&logoColor=white" alt="CUDA NVIDIA" />
 </p>
 
-Máscara de nuvem e sombra de nuvem para as imagens do Prodes, feita sobre os mosaicos Sentinel-2 de 16 dias do Brazil Data Cube (`S2-16D-2`) (FERREIRA et al., 2020) com o modelo OmniCloudMask (WRIGHT et al., 2025). O produto é um shapefile compactado por cena, primária e secundária de cada tile.
+Máscara de nuvem e sombra de nuvem para as imagens do Prodes, com um polígono por nuvem. As imagens são os mosaicos Sentinel-2 de 16 dias do Brazil Data Cube (`S2-16D-2`) (FERREIRA et al., 2020), e a detecção parte do modelo OmniCloudMask (OCM) (WRIGHT et al., 2025).
 
-O OmniCloudMask foi treinado com cenas de um único dia, e o mosaico do BDC junta, em cada pixel, a observação menos nublada de 16 dias. Nas emendas entre datas e nos véus de névoa, o modelo erra mais. Por isso ele roda duas vezes, no mosaico e nas cenas Sentinel-2 L2A de cada dia que formou o mosaico, e as duas respostas são conferidas com o próprio mosaico antes de entrar na máscara.
+O OCM foi treinado com cenas de um único dia, enquanto o mosaico reúne, pixel a pixel, observações de datas diferentes. Aplicado direto no mosaico, ele confunde a mudança de data com névoa e deixa passar nuvens cortadas pelas emendas. Aqui, o modelo indica onde procurar, e o contorno de cada nuvem sai da comparação da imagem com a mesma área sem nuvem.
 
-## Exemplos
-
-Recortes de 5 × 5 km em quatro tiles, sobre as imagens de interpretação do Prodes 2026 (composição R = B11, G = B08, B = B04, com o contraste usado na interpretação), com a máscara de nuvem e sombra em vermelho. As colunas são:
-
-| Coluna | Método |
-| --- | --- |
-| Mosaico BDC 16D | Imagem de interpretação do Prodes, sem máscara |
-| OCM original | OmniCloudMask (OCM) direto no mosaico, com bandas a 20 m |
-| OCM + regras | OCM a 10 m com regras de névoa, sombra, datas vizinhas e costura |
-| OCM S2 L2A | OCM nas cenas Sentinel-2 L2A de cada dia do mosaico (etapa 1) |
-| OCM 16D + S2 L2A | Combinação do OCM no mosaico com o OCM nas cenas L2A (etapa 2, máscara final) |
+## Resultado
 
 <p align="center">
-  <img src="docs/comparacao_metodos.png" width="100%" alt="Comparação entre métodos de máscara de nuvem em quatro tiles" />
+  <img src="docs/comparacao_metodos.png" width="100%" alt="Mosaico, OCM original e método atual em quatro recortes de 5 × 5 km" />
 </p>
 
-No tile 008005, o método com regras mascarou 76% do recorte, quase tudo floresta limpa: são blocos que vieram de outra data do mosaico, com um tom de verde um pouco diferente, e que a regra de costura marcou inteiros. No 007005, o OCM original e o método com regras cobrem grandes áreas de floresta sem nuvem. No 007003 e no 005010, a máscara das cenas originais avança sobre a floresta em volta das nuvens daquele dia e chega a 70% e 62% do recorte. Em todos os casos, o combinado fica só com as nuvens e as sombras visíveis no mosaico.
+<p align="center"><sub>Recortes de 5 × 5 km sobre as imagens de interpretação do Prodes 2026 (R = B11, G = B08, B = B04). O OCM original é o modelo aplicado direto no mosaico, com bandas a 20 m. As linhas vermelhas são os limites dos polígonos.</sub></p>
 
-Em área total, a máscara combinada fica próxima à do método com regras (diferença de 0 a 1,4 ponto percentual nas cenas comparadas). A diferença está na posição dos polígonos, com menos floresta limpa mascarada.
+| Tile | OCM original | Método atual | O que muda |
+| --- | ---: | ---: | --- |
+| 008005 | 98,7% | 15,0% | A floresta limpa sai da máscara, e nuvens e sombras ficam em polígonos próprios |
+| 002012 | 6,9% | 15,7% | Entram as nuvens cortadas pelas emendas do mosaico |
+| 011010 | 6,4% | 14,3% | Entram os restos de nuvem em volta das áreas trocadas por outra data |
+| 002011 | 42,5% | 13,2% | Fica o centro da nuvem fina; a névoa transparente em volta, que deixa ver a floresta, sai |
 
-## 1. Instalação
+Os valores são a parte do recorte coberta pela máscara. Os recortes foram escolhidos em locais onde os dois métodos discordam; em nuvens isoladas sobre floresta, os resultados são parecidos.
+
+## Instalação
 
 Requer Python 3.10 ou superior e, de preferência, uma GPU NVIDIA com CUDA. Instale o [PyTorch](https://pytorch.org/get-started/locally/) para a sua versão de CUDA e depois:
 
 ```bash
-pip install omnicloudmask rasterio geopandas pyogrio pystac-client scipy
+pip install omnicloudmask rasterio geopandas pyogrio pystac-client scipy scikit-image "shapely>=2.1"
 ```
 
-Os pesos do modelo são baixados pelo pacote `omnicloudmask` na primeira execução.
+Os pesos do modelo são baixados na primeira execução.
 
-## 2. Uso
-
-São dois scripts, rodados em sequência. A etapa 2 usa os rótulos gravados pela etapa 1.
+## Uso
 
 ```bash
-python ocm_source_scenes.py     # etapa 1: OmniCloudMask nas cenas originais
-python ocm_combined.py          # etapa 2: máscara final
+python ocm_prodes.py                  # tiles selecionados na planilha de controle
+python ocm_prodes.py 021004 002013    # só os tiles informados
 ```
 
-Sem argumentos, os scripts processam os tiles selecionados pela coluna "Ord." da aba SITS da planilha de controle. Para rodar só alguns tiles, basta passar os códigos: `python ocm_combined.py 021004 002013`. A planilha é apenas lida. Cenas que já têm zip na pasta de saída são puladas, então uma execução interrompida continua de onde parou.
+As datas das imagens vêm da planilha de controle, que é apenas lida. Cenas que já têm zip na pasta de saída são puladas, e por isso uma execução interrompida continua de onde parou. Para refazer uma cena, apague o zip dela.
 
-Os parâmetros ficam no início do [`ocm_prodes.py`](ocm_prodes.py):
+As configurações ficam no início do [`ocm_prodes.py`](ocm_prodes.py):
 
 | Parâmetro | Descrição |
 | --- | --- |
-| `TILES` | Lista de tiles da grade BDC_SM_V2 (`hhhvvv`). Vazia, usa `ORD_RANGE` |
-| `ORD_RANGE` | Faixa de valores da coluna "Ord." da aba SITS (`None` = sem limite) |
-| `TYPES_TO_RUN` | Cenas a processar: `primary`, `secondary` ou ambas |
-| `SHEET_ID`, `TABS`, `COLUMNS` | Planilha, abas e colunas de onde vêm as datas das imagens |
-| `OUT_DIR` | Pasta de saída; também pode ser definida pela variável de ambiente `OCM_OUT_DIR` |
-| `STAC_URL` | STAC do BDC. O padrão é o servidor interno, mais rápido dentro do BDC Lab; fora dele, use `https://data.inpe.br/bdc/stac/v1` |
-| `CLOSE_M`, `MIN_HOLE_HA`, `MIN_POLY_HA`, `SIMPLIFY_M` | Parâmetros da limpeza (ver 3.5) |
+| `TILES` | Tiles da grade BDC_SM_V2 (`hhhvvv`). Se vazio, vale `ORD_RANGE` |
+| `ORD_RANGE` | Faixa da coluna "Ord." da aba SITS (`None` = sem limite) |
+| `TYPES_TO_RUN` | Cenas primárias (`primary`), secundárias (`secondary`) ou ambas |
+| `OUT_DIR` | Pasta de saída. Também aceita a variável de ambiente `OCM_OUT_DIR` |
+| `WORKERS` | Tiles processados ao mesmo tempo, com cerca de 25 GB de memória cada. Também aceita `OCM_WORKERS` |
+| `GPU_JOBS` | Quantos deles usam a GPU ao mesmo tempo, com cerca de 13 GB cada |
+| `STAC_URL` | Servidor interno do BDC. Fora do BDC Lab, use `https://data.inpe.br/bdc/stac/v1` |
 
-Os limiares de névoa e sombra da etapa 2 (`HAZE`, `SHADOW`) ficam no [`ocm_combined.py`](ocm_combined.py).
+Com a configuração padrão, numa H100 MIG 3g.47gb, cada cena leva de 4 a 7 minutos, com cinco tiles em paralelo.
 
-## 3. Metodologia
+## Metodologia
 
 <p align="center">
-  <img src="docs/fluxograma.png" width="100%" alt="Fluxograma das duas etapas" />
+  <img src="docs/fluxograma.png" width="100%" alt="Fluxograma do método" />
 </p>
 
-### 3.1 Dados de entrada
+### 1. Onde há nuvem
 
-Do mosaico `S2-16D-2` são lidas as bandas B02, B03, B04, B8A e B11, na grade de 10 m do tile (10.560 × 10.560 pixels), e a banda `PROVENANCE`, que guarda o dia do ano de onde veio cada pixel. As cenas de um único dia vêm da coleção `S2_L2A-1` do mesmo STAC e são reprojetadas para a grade do mosaico.
+O OCM classifica cada pixel em limpo, nuvem espessa, nuvem fina ou sombra a partir das bandas B04, B03 e B8A. Ele roda no mosaico e também nas cenas Sentinel-2 L2A dos dias que o formaram, identificados pela banda `PROVENANCE`. Quando há mais de uma passagem no mesmo dia, cada pixel recebe a classe da passagem com os valores de B04 e B03 mais próximos do mosaico. Se nenhuma for compatível, vale a classe do próprio mosaico.
 
-### 3.2 OmniCloudMask
+A partir da versão de processamento 04.00, as cenas L2A guardam a reflectância somada a 1000, e o mosaico não. Esse valor é descontado antes da comparação.
 
-O OmniCloudMask é uma rede de segmentação que classifica cada pixel em limpo (0), nuvem espessa (1), nuvem fina (2) ou sombra de nuvem (3), a partir das bandas do vermelho, do verde e do infravermelho próximo (WRIGHT et al., 2025). Aqui são usadas a B04, a B03 e a B8A, na versão 4 do modelo. A imagem é processada em blocos de 1000 × 1000 pixels com sobreposição de 300, em lotes de 32 blocos, e a montagem dos blocos também é feita na GPU.
+### 2. Superfície limpa
 
-### 3.3 Etapa 1: cenas originais
+A referência de cada pixel é a mediana das observações sem nuvem dos 415 dias anteriores à imagem, segundo a banda SCL. Como cada data do mosaico tem luz e atmosfera próprias, a diferença entre a imagem e a referência é ajustada separadamente por data de aquisição, com base nos pixels limpos da vizinhança.
 
-Para cada dia presente na `PROVENANCE`, o script busca as cenas L2A daquele dia que cobrem o tile e roda o modelo em cada passagem. Dois detalhes foram necessários para que as cenas batessem com o mosaico:
+### 3. Nuvem e sombra
 
-- A partir da versão de processamento 04.00 da ESA (`N0400` no nome da cena), o L2A guarda a reflectância somada a 1000, e o mosaico do BDC não. Esse valor é descontado antes do modelo.
-- Em alguns tiles, dois satélites ou duas órbitas passam no mesmo dia, e a `PROVENANCE` não diz qual delas foi usada. Cada pixel fica com o rótulo da passagem cujos valores de B04 e B03 mais se aproximam do mosaico. Quando nenhuma passagem fica a menos de 100 de diferença, vale a resposta do modelo rodado no próprio mosaico.
+A nuvem é o que está mais claro na B02 do que a superfície limpa. A sombra é o que está mais escuro na B8A e na B11 ou, em água barrenta, na B04. Nos dois casos, um limiar mais rígido localiza o núcleo e outro, mais brando, leva o contorno até a borda:
 
-O resultado é um rótulo de 0 a 3 por pixel, gravado em `labels/`. A etapa 1 também grava uma máscara só com esses rótulos, em `cloud_np_source/`, usada para comparação.
+| Classe | Medida | Núcleo | Borda |
+| --- | --- | ---: | ---: |
+| Nuvem | B02 acima da superfície limpa (reflectância × 10.000) | 170 | 100 |
+| Sombra | Fração do brilho da superfície limpa | 0,68 | 0,80 |
 
-Sozinha, essa máscara tem um problema: os pixels que o BDC aproveitou de um dia nublado ficam colados nas nuvens daquele dia, e o modelo tende a marcar uma faixa larga em volta delas. Na figura de exemplos, é o que acontece nos tiles 007003 e 005010.
+Névoa transparente com mais de 3 ha e escurecimentos sem borda visível com mais de 2 ha são descartados.
 
-### 3.4 Etapa 2: combinação
+### 4. Um polígono por nuvem
 
-A etapa 2 roda o modelo no mosaico e cruza a resposta com os rótulos da etapa 1. O fundo de referência é a mediana de B02, B8A e B11 nos pixels que as duas versões consideram limpos.
+Nuvens encostadas são separadas no vale de brilho entre elas, qualquer que seja o tamanho, e as sombras formam polígonos à parte. Depois:
 
-1. A base é o que o modelo marca no mosaico, mais uma regra de brilho para núcleos de nuvem muito claros (B02 e B04 acima de 2500 e B02 acima de 0,8 × B11).
-2. Um pixel marcado só pelas cenas originais entra na máscara se o mosaico mostrar sinal dele: névoa quando a B02 passa de fundo + 250, sombra quando a B8A e a B11 ficam abaixo de 75% do fundo.
-3. Nuvem fina ou sombra marcada só no mosaico sai da máscara quando as cenas originais dizem que o pixel está limpo e a imagem não mostra névoa nem escurecimento. Nuvem espessa nunca é retirada.
+- pedaços menores que 0,25 ha se juntam ao vizinho com a maior borda em comum; os isolados só ficam se forem nuvem espessa;
+- áreas limpas de até 1 ha dentro de uma nuvem são preenchidas, e nenhum polígono fica dentro de outro;
+- as bordas são simplificadas em 10 m, sem abrir frestas entre polígonos vizinhos.
 
-### 3.5 Limpeza
+## Produto
 
-A máscara de 10 m passa para uma grade de 20 m, em que um pixel de 20 m é marcado se qualquer um dos quatro pixels de 10 m estiver marcado. Depois, os vãos de até 20 m entre nuvens são fechados, os buracos menores que 1 ha são preenchidos e as manchas isoladas menores que 0,25 ha são removidas, a não ser que contenham nuvem espessa. Os polígonos são simplificados com tolerância de 10 m.
+Os arquivos são gravados em `prodes.amz/data/raw/cloud/`:
 
-### 3.6 Execução
-
-Enquanto a GPU processa uma cena, as próximas já estão sendo baixadas em paralelo. Numa H100 MIG 3g.47gb, com o servidor interno do BDC, a etapa 1 leva cerca de 65 s por cena (37 a 90 s, conforme o número de passagens) e a etapa 2, de 20 a 30 s. Na etapa 1, a maior parte do tempo vai na leitura e reprojeção das cenas L2A: em média cinco passagens por cena, cada uma com seis a oito recortes.
-
-## 4. Produto
-
-| Item | Valor |
+| Arquivo | Conteúdo |
 | --- | --- |
-| Arquivo | `OUT_DIR/cloud_np_combined/rascunho_cloud_<tile>.zip` (primária) e `rascunho_cloud_secundaria_<tile>.zip` (secundária) |
-| Conteúdo | Shapefile de polígonos de nuvem e sombra, sem distinção de classe |
-| Atributos | `id` (inteiro sequencial) |
-| Sistema de referência | SIRGAS 2000, EPSG:4674 |
-| Resolução da máscara | 20 m |
-| Intermediários | `OUT_DIR/labels/<tile>_<tipo>_<data>.npz` (rótulos da etapa 1) e `OUT_DIR/cloud_np_source/` |
+| `cloud_np/rascunho_cloud_<tile>.zip` | Máscara da cena primária |
+| `cloud_np/rascunho_cloud_secundaria_<tile>.zip` | Máscara da cena secundária |
+| `labels/<tile>_<tipo>_<data>.npz` | Classes do OCM nas cenas de origem, reaproveitadas se a cena for refeita |
 
-## 5. Métodos testados
+Cada zip traz um shapefile de polígonos em SIRGAS 2000 (EPSG:4674), feito a partir de uma máscara de 10 m. O único atributo é o `id`, sequencial, sem distinção entre nuvem e sombra.
 
-Antes do método combinado, foram usados ou testados:
+## Limitações
 
-- OmniCloudMask direto no mosaico, com bandas a 20 m. Marca bem o centro das nuvens, mas deixa passar névoa, bordas e sombras.
-- Método com regras: OmniCloudMask a 10 m mais regras de névoa, sombra, comparação com mosaicos vizinhos e costura por data da `PROVENANCE`. Pega muito mais nuvem, mas a regra de costura mascarou blocos de floresta limpa em vários tiles.
-- Banda SCL do Sentinel-2. O BDC já usa a SCL para montar o mosaico, então as nuvens que sobram são justamente as que ela não detectou. Em seis cenas, de 68% a 98% do que a SCL marcava já estava na máscara, e o restante era floresta limpa.
-- Limiar sobre a probabilidade do modelo e faixa de segurança em volta das nuvens. Nenhum dos dois melhorou o resultado; a faixa engrossava demais a máscara.
-
-Depois do método combinado, três ajustes foram testados e não adotados, porque o ganho foi pequeno ou negativo:
-
-- Aceitar a passagem do dia mesmo quando ela difere do mosaico em mais de 100. Nas cenas com mais pixels nessa situação (19% a 28% do tile), a diferença vem de uma variação radiométrica de um dia inteiro entre o L2A e o mosaico, e a máscara final mudou em no máximo 0,5% dos pixels.
-- Vetar também a nuvem espessa marcada só no mosaico, quando as cenas originais dizem limpo e não há sinal de névoa. Saíram de 0,06% a 1,1% da máscara, mas sobretudo bordas de nuvens reais.
-- Modelos do CloudSEN12 (AYBAR et al., 2022), UNetMobV2 e SEnSeIv2, como segunda opinião. Treinados em L1C com 13 bandas, eles acrescentaram no máximo 1,9% ao combinado e deixaram de fora nuvens evidentes no mosaico L2A.
-
-## 6. Limitações
-
-- Ainda não há avaliação quantitativa. As comparações foram feitas visualmente, e o próximo passo é uma amostra de pontos interpretados para medir omissão e inclusão.
-- Faixas de névoa fina que cobrem uma data inteira do mosaico podem ficar de fora, quando nem o OCM no mosaico a 10 m nem o OCM nas cenas originais as marcam (por exemplo, tiles 005009 e 006011). O método com regras pegava parte delas com a regra de costura, ao custo dos blocos de floresta limpa.
-- Os rótulos da etapa 1 podem servir para ajuste fino (fine-tuning) do modelo com dados do BDC, desde que antes se retire deles a faixa marcada em excesso em volta das nuvens.
+- A avaliação até aqui foi visual. Falta medir omissão e inclusão com uma amostra de pontos interpretados.
+- Nuvem fina sobre água barrenta muito clara pode ficar de fora em parte, como no estuário do tile 027005.
+- Trechos muito escuros vindos de outra data do mosaico podem ser marcados como sombra, como no tile 013010.
 
 ## Referências
-
-AYBAR, C. et al. CloudSEN12, a global dataset for semantic understanding of cloud and cloud shadow in Sentinel-2. **Scientific Data**, v. 9, 782, 2022. DOI: 10.1038/s41597-022-01878-2.
 
 FERREIRA, K. R. et al. Earth observation data cubes for Brazil: requirements, methodology and products. **Remote Sensing**, v. 12, n. 24, 4033, 2020. DOI: 10.3390/rs12244033.
 
